@@ -1,0 +1,17 @@
+---
+import { getMultiSelectSsrContext } from "../../internal/multi-select-ssr-context";
+import type { MultiSelectSeparatorProps } from "./types";
+
+type Props = MultiSelectSeparatorProps;
+
+const attributes: Props = Astro.props;
+const select = getMultiSelectSsrContext();
+---
+
+{
+  select?.native ? (
+    <hr {...attributes} data-ormo-multi-select-separator />
+  ) : (
+    <div {...attributes} aria-hidden="true" data-ormo-multi-select-separator />
+  )
+}

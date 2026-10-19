@@ -1,0 +1,90 @@
+---
+import * as MultiSelect from "@ormo/primitives/multi-select";
+import "./index.css";
+import { Check, ChevronDown, X } from "@lucide/astro";
+interface Props {
+  id?: string;
+  defaultValue?: string[];
+  required?: boolean;
+  disabled?: boolean;
+  positioning?: "css-anchor" | "floating";
+}
+const {
+  id = "countries",
+  defaultValue = ["fr"],
+  required = false,
+  disabled = false,
+  positioning = "css-anchor",
+} = Astro.props;
+---
+
+<div class="multi-select-field">
+  <label class="multi-select-label" for={`${id}-control`}>Countries</label>
+
+  <MultiSelect.Root
+    class="multi-select"
+    id={id}
+    name="countries"
+    defaultValue={defaultValue}
+    required={required}
+    disabled={disabled}
+    positioning={positioning}
+  >
+    <div class="multi-select-actions">
+      <MultiSelect.Trigger class="multi-select-trigger">
+        <MultiSelect.Value
+          class="multi-select-value"
+          placeholder="Choose countries"
+        />
+        <MultiSelect.Icon class="multi-select-icon"
+          ><ChevronDown size={14} /></MultiSelect.Icon
+        >
+      </MultiSelect.Trigger>
+
+      <MultiSelect.Clear
+        class="multi-select-clear"
+        aria-label="Clear countries"
+      >
+        <span aria-hidden="true"><X size={12} /></span>
+      </MultiSelect.Clear>
+    </div>
+
+    <MultiSelect.Content class="multi-select-content" sideOffset={6}>
+      <MultiSelect.Group class="multi-select-group">
+        <MultiSelect.GroupLabel class="multi-select-group-label">
+          Europe
+        </MultiSelect.GroupLabel>
+        <MultiSelect.Item class="multi-select-item" value="fr">
+          <span>France</span>
+          <MultiSelect.ItemIndicator class="multi-select-item-indicator">
+            <Check size={14} />
+          </MultiSelect.ItemIndicator>
+        </MultiSelect.Item>
+        <MultiSelect.Item class="multi-select-item" value="gb">
+          <span>United Kingdom</span>
+          <MultiSelect.ItemIndicator class="multi-select-item-indicator">
+            <Check size={14} />
+          </MultiSelect.ItemIndicator>
+        </MultiSelect.Item>
+      </MultiSelect.Group>
+
+      <MultiSelect.Group class="multi-select-group">
+        <MultiSelect.GroupLabel class="multi-select-group-label">
+          North America
+        </MultiSelect.GroupLabel>
+        <MultiSelect.Item class="multi-select-item" value="ca">
+          <span>Canada</span>
+          <MultiSelect.ItemIndicator class="multi-select-item-indicator">
+            <Check size={14} />
+          </MultiSelect.ItemIndicator>
+        </MultiSelect.Item>
+        <MultiSelect.Item class="multi-select-item" value="us" disabled>
+          <span>United States</span>
+          <MultiSelect.ItemIndicator class="multi-select-item-indicator">
+            <Check size={14} />
+          </MultiSelect.ItemIndicator>
+        </MultiSelect.Item>
+      </MultiSelect.Group>
+    </MultiSelect.Content>
+  </MultiSelect.Root>
+</div>

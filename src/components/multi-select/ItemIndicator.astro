@@ -1,0 +1,21 @@
+---
+import { getMultiSelectSsrContext } from "../../internal/multi-select-ssr-context";
+import type { MultiSelectItemIndicatorProps } from "./types";
+
+type Props = MultiSelectItemIndicatorProps;
+
+const attributes: Props = Astro.props;
+const select = getMultiSelectSsrContext();
+---
+
+{
+  !select?.native && (
+    <span
+      {...attributes}
+      aria-hidden="true"
+      data-ormo-multi-select-item-indicator
+    >
+      <slot />
+    </span>
+  )
+}

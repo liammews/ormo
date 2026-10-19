@@ -1,0 +1,17 @@
+---
+import * as MultiSelect from "@ormo/primitives/multi-select";
+---
+
+<label for="native-countries">Countries</label>
+<MultiSelect.Root
+  native
+  id="native-countries"
+  name="countries"
+  defaultValue={["fr", "gb"]}
+  size={4}
+>
+  <MultiSelect.Item value="fr">France</MultiSelect.Item>
+  <MultiSelect.Item value="gb">United Kingdom</MultiSelect.Item>
+  <MultiSelect.Item value="ca">Canada</MultiSelect.Item>
+  <MultiSelect.Item value="us" disabled>United States</MultiSelect.Item>
+</MultiSelect.Root>

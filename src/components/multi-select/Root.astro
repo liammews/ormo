@@ -1,0 +1,133 @@
+---
+import {
+  createMultiSelectRootId,
+  renderWithMultiSelectContext,
+  type MultiSelectSsrContext,
+} from "../../internal/multi-select-ssr-context";
+import type { MultiSelectRootProps } from "./types";
+
+type Props = MultiSelectRootProps;
+
+const {
+  native = false,
+  id,
+  name,
+  form,
+  defaultValue = [],
+  disabled = false,
+  required = false,
+  autocomplete,
+  positioning = "css-anchor",
+  ...attributes
+} = Astro.props as MultiSelectRootProps & {
+  positioning?: "css-anchor" | "floating";
+};
+
+const rootId = native ? id : (id ?? createMultiSelectRootId());
+const context: MultiSelectSsrContext = {
+  native,
+  rootId: rootId ?? createMultiSelectRootId(),
+  defaultValue,
+  items: [],
+  groupCount: 0,
+};
+
+const content = await renderWithMultiSelectContext(context, () =>
+  Astro.slots.render("default"),
+);
+
+type FallbackSegment =
+  | { type: "item"; item: (typeof context.items)[number] }
+  | {
+      type: "group";
+      id: string;
+      label: string;
+      items: typeof context.items;
+    };
+
+const fallbackSegments: FallbackSegment[] = [];
+const seenGroups = new Set<string>();
+for (const item of context.items) {
+  if (!item.groupId) {
+    fallbackSegments.push({ type: "item", item });
+    continue;
+  }
+  if (seenGroups.has(item.groupId)) continue;
+  seenGroups.add(item.groupId);
+  fallbackSegments.push({
+    type: "group",
+    id: item.groupId,
+    label: item.groupLabel ?? "",
+    items: context.items.filter(
+      (candidate) => candidate.groupId === item.groupId,
+    ),
+  });
+}
+---
+
+{
+  native ? (
+    <select
+      {...attributes}
+      id={rootId}
+      multiple
+      name={name}
+      form={form}
+      disabled={disabled || undefined}
+      required={required || undefined}
+      autocomplete={autocomplete}
+      data-ormo-multi-select-native
+      set:html={content}
+    />
+  ) : (
+    <ormo-multi-select
+      {...attributes}
+      id={rootId}
+      data-ormo-multi-select-root
+      data-default-value={JSON.stringify(defaultValue)}
+      data-disabled={disabled ? "" : undefined}
+      data-required={required ? "" : undefined}
+      data-positioning={positioning === "floating" ? "floating" : undefined}
+      data-state="closed"
+    >
+      <select
+        id={`${rootId}-control`}
+        multiple
+        name={name}
+        form={form}
+        disabled={disabled || undefined}
+        required={required || undefined}
+        autocomplete={autocomplete}
+        data-ormo-multi-select-control
+        aria-hidden="false"
+      >
+        {fallbackSegments.map((segment) =>
+          segment.type === "item" ? (
+            <option
+              value={segment.item.value}
+              disabled={segment.item.disabled || undefined}
+              selected={defaultValue.includes(segment.item.value)}
+            >
+              {segment.item.textValue}
+            </option>
+          ) : (
+            <optgroup label={segment.label}>
+              {segment.items.map((item) => (
+                <option
+                  value={item.value}
+                  disabled={item.disabled || undefined}
+                  selected={defaultValue.includes(item.value)}
+                >
+                  {item.textValue}
+                </option>
+              ))}
+            </optgroup>
+          ),
+        )}
+      </select>
+      <Fragment set:html={content} />
+    </ormo-multi-select>
+  )
+}
+
+{!native && <script>import "../../runtime/multi-select";</script>}

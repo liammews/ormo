@@ -1,6 +1,6 @@
 {
   "name": "@ormo/primitives",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "Accessible, unstyled UI primitives for Astro.",
   "license": "MIT",
   "type": "module",
@@ -170,7 +170,15 @@
       "types": "./src/components/preview-card/floating.ts",
       "import": "./src/components/preview-card/floating.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./multi-select": {
+      "types": "./src/components/multi-select/index.ts",
+      "import": "./src/components/multi-select/index.ts"
+    },
+    "./multi-select/floating": {
+      "types": "./src/components/multi-select/floating.ts",
+      "import": "./src/components/multi-select/floating.ts"
+    }
   },
   "files": [
     "src",

@@ -73,3 +73,4 @@ export * as Switch from "./components/switch/index";
 export * as PasswordField from "./components/password-field/index";
 export * as DropdownMenu from "./components/dropdown-menu/index";
 export * as PreviewCard from "./components/preview-card/index";
+export * as MultiSelect from "./components/multi-select/index";

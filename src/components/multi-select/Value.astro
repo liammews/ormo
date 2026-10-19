@@ -1,0 +1,19 @@
+---
+import { getMultiSelectSsrContext } from "../../internal/multi-select-ssr-context";
+import type { MultiSelectValueProps } from "./types";
+
+type Props = MultiSelectValueProps;
+
+const { placeholder, ...attributes }: Props = Astro.props;
+const select = getMultiSelectSsrContext();
+if (select && placeholder !== undefined) select.placeholder = placeholder;
+---
+
+<span
+  {...attributes}
+  data-placeholder-text={placeholder}
+  data-ormo-multi-select-value
+  data-placeholder={select?.defaultValue.length ? undefined : ""}
+>
+  {placeholder}
+</span>

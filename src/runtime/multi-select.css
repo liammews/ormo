@@ -1,0 +1,150 @@
+/* Behaviour-critical enhancement and placement. The enhancement visibility
+   rules intentionally override consumer styles; placement rules use :where()
+   so consumer presentation classes retain precedence. */
+
+:where(ormo-multi-select:not([data-enhanced]) [data-ormo-multi-select-trigger]),
+:where(ormo-multi-select:not([data-enhanced]) [data-ormo-multi-select-clear]) {
+  display: none !important;
+}
+
+:where(ormo-multi-select[data-enhanced] > [data-ormo-multi-select-control]) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  border: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+}
+
+:where([data-ormo-multi-select-clear][hidden]) {
+  display: none !important;
+}
+
+/* ItemIndicator is semantic presentation for the selected option. Keep its
+   space stable while hiding it from unselected items. */
+:where(
+  [data-ormo-multi-select-item]:not([data-selected])
+    [data-ormo-multi-select-item-indicator]
+) {
+  visibility: hidden;
+}
+
+:where([data-ormo-multi-select-content]) {
+  margin: 0;
+  border: none;
+  padding: 0;
+  overflow: auto;
+  color: inherit;
+  background: transparent;
+  inset: auto;
+  position: fixed;
+  position-anchor: var(--ormo-multi-select-anchor);
+}
+
+@supports (anchor-name: --ormo-multi-select) {
+  :where(
+    [data-ormo-multi-select-content][data-side="bottom"][data-align="start"]
+  ) {
+    position-area: bottom span-right;
+    margin-block-start: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where(
+    [data-ormo-multi-select-content][data-side="bottom"][data-align="center"]
+  ) {
+    position-area: bottom center;
+    margin-block-start: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where(
+    [data-ormo-multi-select-content][data-side="bottom"][data-align="end"]
+  ) {
+    position-area: bottom span-left;
+    margin-block-start: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where(
+    [data-ormo-multi-select-content][data-side="top"][data-align="start"]
+  ) {
+    position-area: top span-right;
+    margin-block-end: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where(
+    [data-ormo-multi-select-content][data-side="top"][data-align="center"]
+  ) {
+    position-area: top center;
+    margin-block-end: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where([data-ormo-multi-select-content][data-side="top"][data-align="end"]) {
+    position-area: top span-left;
+    margin-block-end: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where(
+    [data-ormo-multi-select-content][data-side="right"][data-align="start"]
+  ) {
+    position-area: right span-bottom;
+    margin-inline-start: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where(
+    [data-ormo-multi-select-content][data-side="right"][data-align="center"]
+  ) {
+    position-area: right center;
+    margin-inline-start: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where(
+    [data-ormo-multi-select-content][data-side="right"][data-align="end"]
+  ) {
+    position-area: right span-top;
+    margin-inline-start: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where(
+    [data-ormo-multi-select-content][data-side="left"][data-align="start"]
+  ) {
+    position-area: left span-bottom;
+    margin-inline-end: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where(
+    [data-ormo-multi-select-content][data-side="left"][data-align="center"]
+  ) {
+    position-area: left center;
+    margin-inline-end: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where([data-ormo-multi-select-content][data-side="left"][data-align="end"]) {
+    position-area: left span-top;
+    margin-inline-end: var(--ormo-multi-select-side-offset, 0px);
+  }
+
+  :where([data-ormo-multi-select-content]) {
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+  }
+}
+
+:where(
+  [data-ormo-multi-select-content][data-ormo-multi-select-positioning="floating"]
+) {
+  inset: auto;
+  top: 0;
+  left: 0;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  position: fixed;
+  position-anchor: --ormo-multi-select-none;
+  position-area: none;
+  position-try-fallbacks: none;
+}

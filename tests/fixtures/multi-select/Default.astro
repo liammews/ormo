@@ -1,0 +1,37 @@
+---
+import * as MultiSelect from "../../../src/components/multi-select/index";
+---
+
+<label for="country-control">Country</label>
+<MultiSelect.Root
+  id="country"
+  name="country"
+  defaultValue={["fr", "gb"]}
+  required
+>
+  <MultiSelect.Trigger>
+    <MultiSelect.Value placeholder="Choose a country" />
+    <MultiSelect.Icon>⌄</MultiSelect.Icon>
+  </MultiSelect.Trigger>
+  <MultiSelect.Clear aria-label="Clear country">×</MultiSelect.Clear>
+  <MultiSelect.Content sideOffset={4}>
+    <MultiSelect.Group id="europe">
+      <MultiSelect.GroupLabel>Europe</MultiSelect.GroupLabel>
+      <MultiSelect.Item value="gb">United Kingdom</MultiSelect.Item>
+      <MultiSelect.Item value="fr">
+        France
+        <MultiSelect.ItemIndicator>
+          <svg aria-hidden="true"><path d="M1 1"></path></svg>
+        </MultiSelect.ItemIndicator>
+      </MultiSelect.Item>
+      <MultiSelect.Item value="entity">
+        Caf&eacute; &#169; &#x1F680; &NotEqualTilde;
+      </MultiSelect.Item>
+    </MultiSelect.Group>
+    <MultiSelect.Group id="north-america">
+      <MultiSelect.GroupLabel>North America</MultiSelect.GroupLabel>
+      <MultiSelect.Item value="ca">Canada</MultiSelect.Item>
+      <MultiSelect.Item value="us" disabled>United States</MultiSelect.Item>
+    </MultiSelect.Group>
+  </MultiSelect.Content>
+</MultiSelect.Root>

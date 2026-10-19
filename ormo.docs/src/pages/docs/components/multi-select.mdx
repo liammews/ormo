@@ -1,0 +1,431 @@
+---
+layout: ../../../layouts/MdxDocLayout.astro
+title: "MultiSelect"
+description: "A multiple-choice picker with a native form control and fallback."
+---
+
+import MultiSelectDemo from "../../../components/demos/MultiSelect/MultiSelectDemo.astro";
+import demoCode from "../../../components/demos/MultiSelect/MultiSelectDemo.astro?raw";
+import demoCss from "../../../components/demos/MultiSelect/index.css?raw";
+import MultiSelectNativeDemo from "../../../components/demos/MultiSelect/MultiSelectNativeDemo.astro";
+import nativeCode from "../../../components/demos/MultiSelect/MultiSelectNativeDemo.astro?raw";
+import DemoBlock from "../../../components/docs/DemoBlock/DemoBlock.astro";
+import CodeBlock from "../../../components/docs/CodeBlock/CodeBlock.astro";
+import PropsTable from "../../../components/docs/PropsTable/PropsTable.astro";
+
+<DemoBlock
+  files={[
+    { filename: "MultiSelectDemo.astro", code: demoCode },
+    { filename: "index.css", code: demoCss },
+  ]}
+>
+  <MultiSelectDemo />
+</DemoBlock>
+
+## Anatomy
+
+Import the parts. Use an array for `defaultValue`. The list stays open when an item is selected or cleared.
+
+<CodeBlock lang="astro" code={`---
+import * as MultiSelect from "@ormo/primitives/multi-select";
+---
+
+<label for="topics-control">Topics</label>
+<MultiSelect.Root id="topics" name="topics" defaultValue={["design"]}>
+  <MultiSelect.Trigger>
+    <MultiSelect.Value placeholder="Choose topics" />
+    <MultiSelect.Icon>⌄</MultiSelect.Icon>
+  </MultiSelect.Trigger>
+  <MultiSelect.Clear aria-label="Clear topics">×</MultiSelect.Clear>
+  <MultiSelect.Content>
+    <MultiSelect.Item value="design">
+      Design <MultiSelect.ItemIndicator>✓</MultiSelect.ItemIndicator>
+    </MultiSelect.Item>
+    <MultiSelect.Item value="engineering">
+      Engineering <MultiSelect.ItemIndicator>✓</MultiSelect.ItemIndicator>
+    </MultiSelect.Item>
+  </MultiSelect.Content>
+</MultiSelect.Root>`} />
+
+## Examples
+
+### Native control
+
+Set `native` to use a native `<select multiple>`. Pass `size` to set the number of visible rows. Use `MultiSelect.Item` and optional groups as children. The operating system controls keyboard selection in this mode.
+
+<DemoBlock
+  files={[{ filename: "MultiSelectNativeDemo.astro", code: nativeCode }]}
+>
+  <MultiSelectNativeDemo />
+</DemoBlock>
+
+### Forms
+
+Each selected option submits a value under the same `name`. Read the values with `new FormData(form).getAll("topics")`. An empty selection submits no value. Disabled controls and disabled options do not submit values. `required` requires at least one selected option. A form reset restores all `defaultValue` entries that still have an item.
+
+### Floating placement
+
+CSS Anchor Positioning is the default. For Floating UI placement, set `positioning="floating"` and load the optional entry in a client script. Install the optional `@floating-ui/dom` peer dependency.
+
+<CodeBlock
+  lang="astro"
+  code={`<script>
+  import "@ormo/primitives/multi-select/floating";
+</script>`}
+/>
+
+## API reference
+
+All parts accept `class` and `style` for their rendered element. They forward native HTML attributes except the roles and behaviour attributes managed by the primitive. Use unique item values. Keep buttons, links and other interactive content outside items.
+
+### Root
+
+Renders `<ormo-multi-select>` with a native `<select multiple>` form control. With `native`, renders only the select.
+
+<PropsTable
+  id="multi-select-root-props"
+  caption="MultiSelect Root properties"
+  rows={[
+    {
+      name: "id",
+      type: "string",
+      description:
+        'Sets the root ID. In custom mode, label the native control with for="<id>-control". In native mode, label this ID directly.',
+    },
+    {
+      name: "defaultValue",
+      type: "string[]",
+      defaultValue: "[]",
+      description: "Sets the initial selection and form reset values.",
+    },
+    {
+      name: "native",
+      type: "boolean",
+      defaultValue: "false",
+      description: "Uses the native multiple select interface.",
+    },
+    {
+      name: "name",
+      type: "string",
+      description: "Sets the form name shared by all selected values.",
+    },
+    {
+      name: "form",
+      type: "string",
+      description: "Associates the native control with a form ID.",
+    },
+    {
+      name: "disabled",
+      type: "boolean",
+      defaultValue: "false",
+      description: "Disables user interaction and form submission.",
+    },
+    {
+      name: "required",
+      type: "boolean",
+      defaultValue: "false",
+      description: "Requires at least one selected option.",
+    },
+    {
+      name: "autocomplete",
+      type: "string",
+      description: "Forwards the autocomplete hint to the native control.",
+    },
+    {
+      name: "positioning",
+      type: '"css-anchor" | "floating"',
+      defaultValue: '"css-anchor"',
+      description: "Chooses custom popup placement. Available in custom mode.",
+    },
+    {
+      name: "size",
+      type: "number",
+      description: "Sets visible rows in native mode.",
+    },
+    { name: "class", type: "string", description: "Adds root class names." },
+    {
+      name: "style",
+      type: "string | CSSProperties",
+      description: "Adds root inline styles.",
+    },
+  ]}
+/>
+
+### Trigger
+
+Renders a button with `aria-haspopup="listbox"`. Opens the list and moves focus into it. A label on the native control supplies the button name. Alternatively, set `aria-label` or `aria-labelledby`. Accepts `class` and `style`. The root manages its disabled state.
+
+### Value
+
+Renders a span with selected item labels, joined by a comma and space. `placeholder` (`string`) supplies the text when no item is selected. Accepts `class` and `style`.
+
+### Icon
+
+Renders a decorative, hidden-from-accessibility span. Accepts `class` and `style`.
+
+### Clear
+
+Renders a button that clears all values. Hidden when selection is empty. Provide visible text or `aria-label`. `disabled` (`boolean`, default `false`) disables this action. Accepts `class` and `style`. Place it outside `MultiSelect.Trigger`.
+
+### Content
+
+Renders a popover listbox with `aria-multiselectable="true"`. The trigger supplies its accessible name unless you set `aria-label` or `aria-labelledby`.
+
+<PropsTable
+  id="multi-select-content-props"
+  caption="MultiSelect Content properties"
+  rows={[
+    {
+      name: "side",
+      type: '"top" | "right" | "bottom" | "left"',
+      defaultValue: '"bottom"',
+      description: "Sets the preferred side of the trigger.",
+    },
+    {
+      name: "align",
+      type: '"start" | "center" | "end"',
+      defaultValue: '"start"',
+      description: "Sets alignment against the trigger.",
+    },
+    {
+      name: "sideOffset",
+      type: "number",
+      defaultValue: "0",
+      description: "Sets the gap from the trigger in pixels.",
+    },
+    { name: "class", type: "string", description: "Adds listbox class names." },
+    {
+      name: "style",
+      type: "string | CSSProperties",
+      description: "Adds listbox inline styles.",
+    },
+  ]}
+/>
+
+### Item
+
+Renders a listbox option, or an `<option>` in native mode. Activating an enabled item toggles its selection and keeps the list open.
+
+<PropsTable
+  id="multi-select-item-props"
+  caption="MultiSelect Item properties"
+  rows={[
+    {
+      name: "value",
+      type: "string",
+      description: "Sets the unique submitted value.",
+      details: [{ label: "Required", value: "Yes" }],
+    },
+    {
+      name: "textValue",
+      type: "string",
+      description:
+        "Sets the label used for typeahead, the value display and custom mode's native fallback. Defaults to item text without the indicator.",
+    },
+    {
+      name: "disabled",
+      type: "boolean",
+      defaultValue: "false",
+      description:
+        "Prevents user selection and skips this item during navigation.",
+    },
+    { name: "class", type: "string", description: "Adds item class names." },
+    {
+      name: "style",
+      type: "string | CSSProperties",
+      description: "Adds item inline styles.",
+    },
+  ]}
+/>
+
+### ItemIndicator
+
+Renders a decorative span. Visible when its item is selected. Omitted in native mode. Accepts `class` and `style`.
+
+### Group
+
+Renders a labelled group, or an `<optgroup>` in native mode. Add `MultiSelect.GroupLabel` inside each group. `id` supplies the base for the label relationship; generated when omitted. Accepts `class` and `style` in custom mode.
+
+### GroupLabel
+
+Renders a div that labels its group. In native mode, its text supplies the optgroup label. `id` overrides the generated label ID. Accepts `class` and `style` in custom mode.
+
+### Separator
+
+Renders a decorative divider, or `<hr>` in native mode. Accepts `class` and `style`. Custom groups after the first include an automatic divider.
+
+## JavaScript API
+
+The custom element is typed as `OrmoMultiSelectElement`. Native mode uses the standard `HTMLSelectElement` API.
+
+### value
+
+Gets or sets `string[]`. Returns values in item order. Assign an array to update selection. Unknown values and duplicates are ignored. Reading the property returns a new array. To clear, assign `[]`.
+
+### disabled
+
+Gets or sets `boolean`. Disabling the root closes an open list.
+
+### open
+
+Reads whether the list is open.
+
+### show
+
+Opens the list and moves focus to it, unless disabled.
+
+### hide
+
+Closes the list. Does not move focus to the trigger; move focus explicitly when needed.
+
+### toggle
+
+Toggles the list. Pass `true` to open or `false` to close.
+
+### Events
+
+All Ormo events bubble and cross shadow boundaries.
+
+- `ormo:multi-select-before-value-change`: cancellable user change. Detail is `{ value: string[], previousValue: string[], reason: "item" | "clear" }`. Call `preventDefault()` to reject the change.
+- `ormo:multi-select-value-change`: fires after a changed selection. Same detail shape, with `"programmatic"` as an additional reason. Not cancellable.
+- `ormo:multi-select-open-change`: fires when the open state changes. Detail is `{ open: boolean, reason: "trigger" | "escape" | "outside" | "tab" | "programmatic" }`. Not cancellable.
+
+Accepted user selection changes also emit native `input` and `change` events from the select. Property assignment emits only the Ormo value event. Native control changes and form reset synchronise the interface without an Ormo value event. There is no controlled `value` prop; use the cancellable event and DOM property for external state.
+
+## Accessibility
+
+The button opens a multiple-selection listbox. Focus moves to the listbox; `aria-activedescendant` identifies the active option. `aria-selected` describes selection independently. A visible label for the native control names the trigger. Label every group. Do not put interactive elements inside options.
+
+<PropsTable
+  id="multi-select-keyboard"
+  caption="MultiSelect keyboard behaviour"
+  nameHeader="Key"
+  nameElement="kbd"
+  rows={[
+    {
+      name: "Enter",
+      type: "Activation",
+      description:
+        "Opens the list from the trigger, or toggles the active option in the list.",
+    },
+    {
+      name: "Space",
+      type: "Activation",
+      description:
+        "Opens the list from the trigger, or toggles the active option in the list.",
+    },
+    {
+      name: "ArrowDown",
+      type: "Navigation",
+      description:
+        "Opens the list or moves to the next enabled option without changing selection.",
+    },
+    {
+      name: "ArrowUp",
+      type: "Navigation",
+      description:
+        "Opens the list or moves to the previous enabled option without changing selection.",
+    },
+    {
+      name: "Home",
+      type: "Navigation",
+      description: "Moves to the first enabled option in the open list.",
+    },
+    {
+      name: "End",
+      type: "Navigation",
+      description: "Moves to the last enabled option in the open list.",
+    },
+    {
+      name: "Escape",
+      type: "Dismissal",
+      description: "Closes the list and restores focus to the trigger.",
+    },
+    {
+      name: "Tab",
+      type: "Focus",
+      description:
+        "Closes the list and moves to the next control after the trigger.",
+    },
+    {
+      name: "Shift + Tab",
+      type: "Focus",
+      description:
+        "Closes the list and moves to the previous control before the trigger.",
+    },
+    {
+      name: "Printable characters",
+      type: "Typeahead",
+      description:
+        "Opens the list if needed and moves to a matching enabled option without changing selection.",
+    },
+  ]}
+/>
+
+## Styling
+
+The primitive ships no layout or brand styles. Pass `class` and `style` to each part. Add a visible focus style for the listbox and a highlight style for its active option. The demo CSS gives one example.
+
+<PropsTable
+  id="multi-select-styling"
+  caption="MultiSelect styling hooks"
+  nameHeader="Hook"
+  rows={[
+    {
+      name: "data-state",
+      type: '"open" | "closed"',
+      description: "Open state on Root, Trigger and Content.",
+    },
+    {
+      name: "data-selected",
+      type: "Present or absent",
+      description: "Present on selected items.",
+    },
+    {
+      name: "data-highlighted",
+      type: "Present or absent",
+      description: "Present on the active item.",
+    },
+    {
+      name: "data-disabled",
+      type: "Present or absent",
+      description: "Disabled state on Root, Trigger, Content, Item and Clear.",
+    },
+    {
+      name: "data-placeholder",
+      type: "Present or absent",
+      description: "Present on Trigger and Value when selection is empty.",
+    },
+    {
+      name: "data-side / data-align",
+      type: "string",
+      description: "Preferred placement on Content.",
+    },
+    {
+      name: "data-resolved-side / data-resolved-align",
+      type: "string",
+      description: "Resolved Floating UI placement on Content while open.",
+    },
+    {
+      name: "--ormo-multi-select-trigger-width",
+      type: "<length>",
+      description: "Measured trigger width on Content while open.",
+    },
+    {
+      name: "--ormo-multi-select-trigger-height",
+      type: "<length>",
+      description: "Measured trigger height on Content while open.",
+    },
+    {
+      name: "--ormo-multi-select-side-offset",
+      type: "<length>",
+      description: "Preferred gap on Content, set by sideOffset.",
+    },
+  ]}
+/>
+
+`data-ormo-*` attributes are runtime selectors. Do not change them. Behaviour CSS handles the native fallback, selection indicator visibility and popup placement.
+
+## Runtime
+
+The server renders selected options in a native `<select multiple>` and matching listbox state. Without JavaScript, the native control supports selection, validation, submission and reset. The custom runtime handles focus, typeahead, selection, dynamic items and form state. Disconnect restores authored attributes and value content. Reconnect retains the native control's current selection. Native mode needs no component JavaScript.

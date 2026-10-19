@@ -1,0 +1,51 @@
+---
+import {
+  getMultiSelectSsrContext,
+  renderWithMultiSelectGroupContext,
+} from "../../internal/multi-select-ssr-context";
+import type { MultiSelectGroupProps } from "./types";
+
+type Props = MultiSelectGroupProps;
+
+const { id, ...attributes }: Props = Astro.props;
+const select = getMultiSelectSsrContext();
+const index = select?.groupCount ?? 0;
+if (select) select.groupCount += 1;
+const resolvedId =
+  id ?? `${select?.rootId ?? "ormo-multi-select"}-group-${index + 1}`;
+const group = {
+  id: resolvedId,
+  labelId: `${resolvedId}-label`,
+  label: undefined,
+};
+const content = await renderWithMultiSelectGroupContext(group, () =>
+  Astro.slots.render("default"),
+);
+for (const item of select?.items ?? []) {
+  if (item.groupId === group.id) item.groupLabel = group.label;
+}
+---
+
+{
+  select?.native ? (
+    <optgroup label={group.label ?? ""} set:html={content} />
+  ) : (
+    <>
+      {index > 0 && (
+        <div
+          aria-hidden="true"
+          data-ormo-multi-select-separator
+          data-automatic
+        />
+      )}
+      <div
+        {...attributes}
+        id={resolvedId}
+        role="group"
+        aria-labelledby={group.labelId}
+        data-ormo-multi-select-group
+        set:html={content}
+      />
+    </>
+  )
+}

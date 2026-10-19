@@ -1,0 +1,18 @@
+---
+import * as MultiSelect from "../../../src/components/multi-select/index";
+---
+
+<MultiSelect.Root
+  native
+  name="country"
+  defaultValue={["fr", "gb"]}
+  class="country"
+>
+  <MultiSelect.Group>
+    <MultiSelect.GroupLabel>Europe</MultiSelect.GroupLabel>
+    <MultiSelect.Item value="gb">United Kingdom</MultiSelect.Item>
+    <MultiSelect.Item value="fr">France</MultiSelect.Item>
+  </MultiSelect.Group>
+  <MultiSelect.Separator />
+  <MultiSelect.Item value="ca" disabled>Canada</MultiSelect.Item>
+</MultiSelect.Root>

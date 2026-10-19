@@ -1,0 +1,18 @@
+---
+import type { MultiSelectTriggerProps } from "./types";
+
+type Props = MultiSelectTriggerProps;
+
+const attributes: Props = Astro.props;
+---
+
+<button
+  {...attributes}
+  type="button"
+  aria-haspopup="listbox"
+  aria-expanded="false"
+  data-ormo-multi-select-trigger
+  data-state="closed"
+>
+  <slot />
+</button>

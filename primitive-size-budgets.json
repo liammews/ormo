@@ -27,5 +27,6 @@
   "tooltip": 13000,
   "separator": 0,
   "switch": 1800,
-  "password-field": 2400
+  "password-field": 2400,
+  "multi-select": 12500
 }

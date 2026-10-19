@@ -1,0 +1,46 @@
+---
+import MultiSelectDemo from "../../../components/demos/MultiSelect/MultiSelectDemo.astro";
+import MultiSelectNativeDemo from "../../../components/demos/MultiSelect/MultiSelectNativeDemo.astro";
+import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
+---
+
+<BrowserFixtureLayout title="MultiSelect">
+  <form id="countries-form" data-multi-select-demo="default">
+    <MultiSelectDemo defaultValue={["fr", "gb"]} required />
+    <button type="submit">Submit countries</button>
+    <button type="reset">Reset countries</button>
+    <output aria-label="Submitted countries"></output>
+  </form>
+  <div data-multi-select-demo="disabled">
+    <MultiSelectDemo id="disabled-countries" disabled />
+  </div>
+  <div data-multi-select-demo="floating">
+    <MultiSelectDemo id="floating-countries" positioning="floating" />
+  </div>
+  <div data-multi-select-demo="native"><MultiSelectNativeDemo /></div>
+  <button type="button">Outside</button>
+</BrowserFixtureLayout>
+
+<script>
+  import "@ormo/primitives/multi-select/floating";
+  const form = document.querySelector<HTMLFormElement>("#countries-form");
+  form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const output = form.querySelector("output");
+    if (output)
+      output.textContent = new FormData(form).getAll("countries").join(", ");
+  });
+</script>
+
+<style>
+  form {
+    display: grid;
+    gap: 1rem;
+    justify-items: start;
+  }
+  form > button,
+  :global(main > button) {
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+  }
+</style>

@@ -1,0 +1,11 @@
+---
+import type { MultiSelectIconProps } from "./types";
+
+type Props = MultiSelectIconProps;
+
+const attributes: Props = Astro.props;
+---
+
+<span {...attributes} aria-hidden="true" data-ormo-multi-select-icon>
+  <slot />
+</span>

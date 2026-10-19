@@ -546,6 +546,36 @@
         "tests/unit/preview-card-ssr-context.test.ts",
         "tests/unit/preview-card.astro.test.ts"
       ]
+    },
+    {
+      "id": "multi-select",
+      "label": "MultiSelect",
+      "status": "dev",
+      "runtimeModel": "conditional-native",
+      "parts": [
+        "Clear",
+        "Content",
+        "Group",
+        "GroupLabel",
+        "Icon",
+        "Item",
+        "ItemIndicator",
+        "Root",
+        "Separator",
+        "Trigger",
+        "Value"
+      ],
+      "runtime": [
+        "src/runtime/multi-select.ts",
+        "src/runtime/multi-select-floating.ts"
+      ],
+      "ssrContext": "src/internal/multi-select-ssr-context.ts",
+      "behaviourCss": ["src/runtime/multi-select.css"],
+      "tests": [
+        "tests/unit/multi-select.test.ts",
+        "tests/unit/multi-select.astro.test.ts",
+        "tests/unit/multi-select-ssr-context.test.ts"
+      ]
     }
   ]
 }

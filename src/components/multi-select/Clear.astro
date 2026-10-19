@@ -1,0 +1,18 @@
+---
+import type { MultiSelectClearProps } from "./types";
+
+type Props = MultiSelectClearProps;
+
+const { disabled = false, ...attributes }: Props = Astro.props;
+---
+
+<button
+  {...attributes}
+  type="button"
+  disabled={disabled || undefined}
+  hidden
+  data-item-disabled={disabled ? "" : undefined}
+  data-ormo-multi-select-clear
+>
+  <slot />
+</button>
