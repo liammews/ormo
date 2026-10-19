@@ -58,6 +58,10 @@
       "types": "./src/components/dialog/index.ts",
       "import": "./src/components/dialog/index.ts"
     },
+    "./drawer": {
+      "types": "./src/components/drawer/index.ts",
+      "import": "./src/components/drawer/index.ts"
+    },
     "./dev-toolbar": {
       "types": "./src/dev-toolbar/index.ts",
       "import": "./src/dev-toolbar/index.ts"

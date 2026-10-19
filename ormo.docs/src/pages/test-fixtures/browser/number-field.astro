@@ -1,9 +1,33 @@
 ---
 import NumberFieldDemo from "../../../components/demos/NumberField/NumberFieldDemo.astro";
+import * as NumberField from "@ormo/primitives/number-field";
 import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
 ---
 
 <BrowserFixtureLayout title="Number Field">
+  <NumberField.Root
+    data-inherited-restrictions
+    disabled
+    readOnly
+    required
+    defaultValue={3}
+  >
+    <NumberField.Input aria-label="Inherited restrictions" />
+  </NumberField.Root>
+  <NumberField.Root
+    data-authored-restrictions
+    disabled
+    readOnly
+    required
+    defaultValue={3}
+  >
+    <NumberField.Input
+      aria-label="Authored restrictions"
+      disabled
+      readOnly
+      required
+    />
+  </NumberField.Root>
   <form id="number-field-form">
     <NumberFieldDemo />
     <button type="reset">Reset</button>

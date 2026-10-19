@@ -2,6 +2,27 @@ import { experimental_AstroContainer } from "astro/container";
 import { expect, it } from "vitest";
 import Default from "../fixtures/number-field/Default.astro";
 
+it.each([false, true])(
+  "records individual restrictions separately from root restrictions: %s",
+  async (authored) => {
+    const container = await experimental_AstroContainer.create();
+    const html = await container.renderToString(Default, {
+      props: {
+        disabled: true,
+        readOnly: true,
+        inputDisabled: authored,
+        inputReadOnly: authored,
+        inputRequired: authored,
+      },
+    });
+    for (const name of ["disabled", "readonly", "required"]) {
+      expect(html).toMatch(
+        new RegExp(`data-input-${name}${authored ? "(?=\\s|>)" : '="false"'}`),
+      );
+    }
+  },
+);
+
 it("renders native number input and step controls", async () => {
   const container = await experimental_AstroContainer.create();
   const html = await container.renderToString(Default);

@@ -3,6 +3,7 @@ export * as AlertDialog from "./components/alert-dialog/index";
 export * as Autocomplete from "./components/autocomplete/index";
 export * as Avatar from "./components/avatar/index";
 export * as Dialog from "./components/dialog/index";
+export * as Drawer from "./components/drawer/index";
 export * as Popover from "./components/popover/index";
 export { Radio, RadioIndicator } from "./components/radio/index";
 export type {

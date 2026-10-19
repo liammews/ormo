@@ -1,0 +1,7 @@
+---
+import type { DrawerBackdropProps } from "./types";
+type Props = DrawerBackdropProps;
+const attributes: Props = Astro.props;
+---
+
+<div {...attributes} aria-hidden="true" data-ormo-drawer-backdrop></div>

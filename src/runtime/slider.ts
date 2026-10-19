@@ -3,6 +3,7 @@ import type {
   SliderOrientation,
   SliderValueChangeDetail,
 } from "../components/slider/types";
+import { normaliseSliderValues } from "../internal/slider-values";
 
 const tagName = "ormo-slider";
 const thumbSelector = "input[type=range][data-ormo-slider-thumb]";
@@ -117,7 +118,8 @@ export class OrmoSlider extends HTMLElement implements OrmoSliderElement {
   }
 
   attributeChangedCallback(): void {
-    if (this.#initialised && this.isConnected) this.#prepare();
+    if (this.#initialised && this.isConnected && !this.#syncing)
+      this.#prepare();
   }
 
   get value(): number[] {
@@ -174,12 +176,7 @@ export class OrmoSlider extends HTMLElement implements OrmoSliderElement {
   }
 
   #normaliseValues(values: readonly number[]): number[] {
-    const min = Math.min(this.min, this.max);
-    const max = Math.max(this.min, this.max);
-    return values
-      .filter(Number.isFinite)
-      .map((value) => Math.min(max, Math.max(min, value)))
-      .sort((a, b) => a - b);
+    return normaliseSliderValues(values, this.min, this.max, this.step);
   }
 
   #prepare(): void {
@@ -189,19 +186,24 @@ export class OrmoSlider extends HTMLElement implements OrmoSliderElement {
     const max = Math.max(this.min, this.max);
     const step = this.step > 0 ? this.step : 1;
     this.#syncing = true;
+    const serialised = JSON.stringify(values);
+    if (this.dataset.value !== serialised) this.dataset.value = serialised;
     thumbs.forEach((thumb, index) => {
       if (!this.#authoredDisabled.has(thumb)) {
         this.#authoredDisabled.set(
           thumb,
-          thumb.hasAttribute("data-thumb-disabled") || thumb.disabled,
+          thumb.hasAttribute("data-thumb-disabled")
+            ? thumb.dataset.thumbDisabled !== "false"
+            : thumb.disabled,
         );
       }
       thumb.min = String(min);
       thumb.max = String(max);
       thumb.step = String(step);
       thumb.value = String(values[index] ?? min);
-      thumb.disabled =
+      const disabled =
         this.disabled || (this.#authoredDisabled.get(thumb) ?? false);
+      if (thumb.disabled !== disabled) thumb.disabled = disabled;
       thumb.setAttribute("aria-orientation", this.orientation);
       thumb.dataset.thumbIndex = String(index);
     });
@@ -286,16 +288,21 @@ export class OrmoSlider extends HTMLElement implements OrmoSliderElement {
     thumb.dispatchEvent(new Event("change", { bubbles: true }));
   };
 
-  #onReset = (): void => {
-    queueMicrotask(() => {
+  #onReset = (event: Event): void => {
+    // Native reset can run a microtask checkpoint between event listeners.
+    // Wait for the whole dispatch so later listeners can cancel the reset.
+    setTimeout(() => {
+      if (event.defaultPrevented || !this.isConnected) return;
       const previousValue = this.value;
-      const initial = parseValues(this.dataset.defaultValue);
+      const initial = this.#normaliseValues(
+        parseValues(this.dataset.defaultValue),
+      );
       this.dataset.value = JSON.stringify(initial);
       this.#prepare();
       if (JSON.stringify(previousValue) !== JSON.stringify(initial)) {
         this.#emit(previousValue, -1, "reset", false);
       }
-    });
+    }, 0);
   };
 
   #emit(

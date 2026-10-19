@@ -1,0 +1,28 @@
+---
+import DrawerDemo from "../../../components/demos/Drawer/DrawerDemo.astro";
+import * as Drawer from "@ormo/primitives/drawer";
+import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
+---
+
+<BrowserFixtureLayout title="Drawer">
+  <div data-drawer-demo><DrawerDemo /></div>
+  <Drawer.Root data-outer-drawer>
+    <Drawer.Trigger>Open outer drawer</Drawer.Trigger>
+    <Drawer.Positioner>
+      <Drawer.Content>
+        <Drawer.Title>Outer drawer</Drawer.Title>
+        <Drawer.Close>Close outer drawer</Drawer.Close>
+        <Drawer.Root data-inner-drawer>
+          <Drawer.Trigger>Open inner drawer</Drawer.Trigger>
+          <Drawer.Positioner>
+            <Drawer.Backdrop data-inner-backdrop />
+            <Drawer.Content>
+              <Drawer.Title>Inner drawer</Drawer.Title>
+              <Drawer.Close>Close inner drawer</Drawer.Close>
+            </Drawer.Content>
+          </Drawer.Positioner>
+        </Drawer.Root>
+      </Drawer.Content>
+    </Drawer.Positioner>
+  </Drawer.Root>
+</BrowserFixtureLayout>

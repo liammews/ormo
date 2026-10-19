@@ -1,0 +1,127 @@
+---
+layout: ../../../layouts/MdxDocLayout.astro
+title: Drawer
+description: An edge-aligned panel for responsive navigation and supporting content.
+---
+
+import DrawerDemo from "../../../components/demos/Drawer/DrawerDemo.astro";
+import ResponsiveNavigationDemo from "../../../components/demos/Drawer/ResponsiveNavigationDemo.astro";
+import demoCode from "../../../components/demos/Drawer/DrawerDemo.astro?raw";
+import demoCss from "../../../components/demos/Drawer/index.css?raw";
+import responsiveCode from "../../../components/demos/Drawer/ResponsiveNavigationDemo.astro?raw";
+import CodeBlock from "../../../components/docs/CodeBlock/CodeBlock.astro";
+import DemoBlock from "../../../components/docs/DemoBlock/DemoBlock.astro";
+import PropsTable from "../../../components/docs/PropsTable/PropsTable.astro";
+
+<DemoBlock
+  files={[
+    { filename: "Drawer.astro", code: demoCode },
+    { filename: "index.css", code: demoCss },
+  ]}
+>
+  <DrawerDemo />
+</DemoBlock>
+
+## Usage
+
+Use Drawer for mobile site navigation or supporting content that enters from a viewport edge. It uses a native `<dialog>`. Modal drawers contain focus, make the page unavailable and lock page scrolling. Set `modal={false}` when the page must remain interactive.
+
+Drawer does not include swipe gestures, snap points or bottom-sheet physics.
+
+## Anatomy
+
+<CodeBlock
+  lang="astro"
+  code={`---
+import * as Drawer from "@ormo/primitives/drawer";
+---
+<Drawer.Root side="right">
+  <Drawer.Trigger>Menu</Drawer.Trigger>
+  <Drawer.Portal>
+    <Drawer.Positioner>
+      <Drawer.Backdrop />
+      <Drawer.Content>
+        <Drawer.Title>Navigation</Drawer.Title>
+        <Drawer.Description>Explore this website.</Drawer.Description>
+        <nav aria-label="Mobile">...</nav>
+        <Drawer.Close>Close</Drawer.Close>
+      </Drawer.Content>
+    </Drawer.Positioner>
+  </Drawer.Portal>
+</Drawer.Root>`}
+/>
+
+`Portal` is a structural `display: contents` wrapper. Native dialog supplies the browser top layer, so JavaScript does not move content to another DOM location.
+
+## Responsive navigation
+
+<DemoBlock
+  files={[
+    { filename: "ResponsiveNavigation.astro", code: responsiveCode },
+    { filename: "index.css", code: demoCss },
+  ]}
+>
+  <ResponsiveNavigationDemo />
+</DemoBlock>
+
+Render the desktop presentation with `NavigationMenu`. Render the mobile presentation inside Drawer, with native links and Accordion or `<details>` for disclosure groups. Keep link data in an Astro array and map it into both presentations. This keeps both versions server-rendered without moving or cloning DOM in the browser.
+
+Use `aria-current="page"` for the current link. Close the drawer after client-side navigation if the page does not perform a full document navigation.
+
+## API reference
+
+<PropsTable
+  id="drawer-root-props"
+  caption="Drawer Root properties"
+  rows={[
+    {
+      name: "open",
+      type: "boolean",
+      description: "Controls whether the drawer is open.",
+    },
+    {
+      name: "defaultOpen",
+      type: "boolean",
+      defaultValue: "false",
+      description: "Sets the initial uncontrolled state.",
+    },
+    {
+      name: "modal",
+      type: "boolean",
+      defaultValue: "true",
+      description: "Contains interaction and locks page scrolling when open.",
+    },
+    {
+      name: "side",
+      type: '"top" | "right" | "bottom" | "left"',
+      defaultValue: '"right"',
+      description: "Sets the edge used by Content.",
+    },
+    {
+      name: "disablePointerDismissal",
+      type: "boolean",
+      defaultValue: "false",
+      description: "Prevents Backdrop from closing the drawer.",
+    },
+  ]}
+/>
+
+Trigger accepts `for` to target a detached Root by id. Content accepts `finalFocus`, a CSS selector for explicit focus restoration. All parts forward relevant native attributes.
+
+## Browser API and events
+
+The `<ormo-drawer>` element exposes `open`, `show()`, `hide()` and `toggle(force?)`.
+
+`ormo:drawer-open-change` contains `open` and `reason`. Reasons are `trigger`, `close`, `escape`, `outside` and `programmatic`. Prevent the event to reject the requested change. With controlled `open`, update the rendered prop after a request.
+
+## Keyboard and accessibility
+
+<kbd>Escape</kbd> closes the drawer. Opening moves focus to `autofocus`, then the first tabbable control, then Positioner. Closing restores the trigger or `finalFocus`. Include a visible Title and Close control. Give each nested `<nav>` a useful accessible name.
+
+## Styling
+
+Style placement with `[data-side]`. Root, Trigger and Positioner expose `data-state="open|closed"` and `data-open`. Backdrop and Content are separate styling hooks. Behaviour CSS supplies only the full-viewport positioning and pointer rules.
+
+## Production status
+
+Drawer has production manifest status. The package remains `0.0.0` while this passage of work continues.

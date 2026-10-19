@@ -245,11 +245,17 @@ export class OrmoNumberField
     if (!input) return;
     if (!this.#authoredInputState.has(input)) {
       this.#authoredInputState.set(input, {
-        disabled: input.hasAttribute("data-input-disabled") || input.disabled,
+        disabled: input.hasAttribute("data-input-disabled")
+          ? input.dataset.inputDisabled !== "false"
+          : input.disabled,
         max: input.getAttribute("max"),
         min: input.getAttribute("min"),
-        readOnly: input.hasAttribute("data-input-readonly") || input.readOnly,
-        required: input.required,
+        readOnly: input.hasAttribute("data-input-readonly")
+          ? input.dataset.inputReadonly !== "false"
+          : input.readOnly,
+        required: input.hasAttribute("data-input-required")
+          ? input.dataset.inputRequired !== "false"
+          : input.required,
         step: input.getAttribute("step"),
         value: input.value,
       });
@@ -443,14 +449,16 @@ export class OrmoNumberField
     this.#prepare();
   };
 
-  #onReset = (): void => {
-    queueMicrotask(() => {
+  #onReset = (event: Event): void => {
+    // Wait until all reset listeners have had a chance to cancel the event.
+    setTimeout(() => {
+      if (event.defaultPrevented || !this.isConnected) return;
       const previousValue = this.value;
       const initial = valueFromDataset(this.dataset.defaultValue);
       this.dataset.value = initial === null ? "" : String(initial);
       this.#prepare();
       if (previousValue !== initial) this.#emit(previousValue, "reset", false);
-    });
+    }, 0);
   };
 
   #emit(

@@ -218,6 +218,31 @@
       "tests": ["tests/unit/dialog.test.ts", "tests/unit/dialog.astro.test.ts"]
     },
     {
+      "id": "drawer",
+      "label": "Drawer",
+      "status": "production",
+      "runtimeModel": "custom-element",
+      "parts": [
+        "Backdrop",
+        "Close",
+        "Content",
+        "Description",
+        "Portal",
+        "Positioner",
+        "Root",
+        "Title",
+        "Trigger"
+      ],
+      "runtime": ["src/runtime/drawer.ts"],
+      "ssrContext": "src/internal/drawer-ssr-context.ts",
+      "behaviourCss": ["src/runtime/drawer.css"],
+      "tests": [
+        "tests/unit/drawer.test.ts",
+        "tests/unit/drawer-ssr-context.test.ts",
+        "tests/unit/drawer.astro.test.ts"
+      ]
+    },
+    {
       "id": "field",
       "label": "Field",
       "status": "production",

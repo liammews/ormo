@@ -1,0 +1,33 @@
+---
+import type { DrawerRootProps } from "./types";
+import { renderWithDrawerContext } from "../../internal/drawer-ssr-context";
+type Props = DrawerRootProps;
+const {
+  open,
+  defaultOpen = false,
+  modal = true,
+  side = "right",
+  disablePointerDismissal = false,
+  ...attributes
+}: Props = Astro.props;
+const initiallyOpen = open ?? defaultOpen;
+const content = await renderWithDrawerContext(
+  { open: initiallyOpen, modal },
+  () => Astro.slots.render("default"),
+);
+---
+
+<ormo-drawer
+  {...attributes}
+  data-open-controlled={open === undefined ? undefined : ""}
+  data-initial-open={initiallyOpen || undefined}
+  data-modal={modal ? "" : undefined}
+  data-side={side}
+  data-disable-pointer-dismissal={disablePointerDismissal || undefined}
+  data-state={initiallyOpen ? "open" : "closed"}
+>
+  <Fragment set:html={content} />
+</ormo-drawer>
+<script>
+  import "../../runtime/drawer";
+</script>

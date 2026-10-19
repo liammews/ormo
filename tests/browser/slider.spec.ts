@@ -5,6 +5,81 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/test-fixtures/browser/slider/");
 });
 
+test("keeps the page responsive and preserves individual disabled state", async ({
+  page,
+}) => {
+  const root = page.locator("[data-disabled-slider] ormo-slider");
+  const inherited = page.getByRole("slider", { name: "Root disabled thumb" });
+  const authored = page.getByRole("slider", {
+    name: "Individually disabled thumb",
+  });
+  await expect(inherited).toBeDisabled();
+  await root.evaluate((element) => {
+    if (element instanceof HTMLElement)
+      element.removeAttribute("data-disabled");
+  });
+  await expect(inherited).toBeEnabled();
+  await expect(authored).toBeDisabled();
+  await root.evaluate((element) => element.setAttribute("data-disabled", ""));
+  await expect(inherited).toBeDisabled();
+  await expect(authored).toBeDisabled();
+  // A task must run after MutationObserver callbacks have settled.
+  expect(
+    await page.evaluate(
+      () => new Promise((resolve) => setTimeout(() => resolve(true), 0)),
+    ),
+  ).toBe(true);
+});
+
+test("keeps step-rounded state, geometry, events, and form data aligned", async ({
+  page,
+}) => {
+  const root = page.locator("[data-rounded-slider] ormo-slider");
+  await expect(root).toHaveAttribute("data-value", "[30,90]");
+  const result = await root.evaluate((element) => {
+    if (!(element instanceof HTMLElement)) throw new Error("Missing slider");
+    const slider =
+      element as import("../../src/components/slider/types").OrmoSliderElement;
+    let announced: number[] | undefined;
+    slider.addEventListener("ormo:value-change", (event) => {
+      announced = event.detail.value;
+    });
+    slider.value = [35, 85];
+    return {
+      value: slider.value,
+      announced,
+      inputs: Array.from(
+        slider.querySelectorAll("input"),
+        (input) => input.valueAsNumber,
+      ),
+      submitted: new FormData(slider.closest("form")!).getAll("rounded"),
+    };
+  });
+  expect(result).toEqual({
+    value: [40, 90],
+    announced: [40, 90],
+    inputs: [40, 90],
+    submitted: ["40", "90"],
+  });
+  await expect(root).toHaveCSS("--ormo-slider-start", `${(40 / 97) * 100}%`);
+  await expect(root).toHaveCSS("--ormo-slider-end", `${(90 / 97) * 100}%`);
+});
+
+test("respects a cancelled native form reset", async ({ page }) => {
+  const minimum = page.getByRole("slider", { name: "Minimum price" });
+  await minimum.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.locator("[data-range-form]").evaluate((form) => {
+    form.addEventListener("reset", (event) => event.preventDefault());
+  });
+  await page.getByRole("button", { name: "Reset price" }).click();
+  await expect(minimum).toHaveValue("25");
+  await expect(page.locator("[data-range-form] ormo-slider")).toHaveAttribute(
+    "data-value",
+    "[25,80]",
+  );
+});
+
 test("uses native keyboard input and updates range geometry", async ({
   page,
 }) => {
@@ -107,6 +182,20 @@ test("has no automatically detectable accessibility violations", async ({
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
+
+  test("renders step-rounded values before runtime connection", async ({
+    page,
+  }) => {
+    await expect(
+      page.locator("[data-rounded-slider] ormo-slider"),
+    ).toHaveAttribute("data-value", "[30,90]");
+    await expect(
+      page.getByRole("slider", { name: "Rounded minimum" }),
+    ).toHaveValue("30");
+    await expect(
+      page.getByRole("slider", { name: "Rounded maximum" }),
+    ).toHaveValue("90");
+  });
 
   test("keeps native range inputs operable and submittable", async ({
     page,

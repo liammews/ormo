@@ -1,0 +1,50 @@
+---
+import * as Drawer from "@ormo/primitives/drawer";
+import * as NavigationMenu from "@ormo/primitives/navigation-menu";
+import { Menu, X } from "@lucide/astro";
+const links = [
+  { label: "Introduction", href: "/docs/" },
+  { label: "Installation", href: "/docs/installation" },
+  { label: "Styling", href: "/docs/styling" },
+];
+---
+
+<header class="responsive-nav">
+  <a class="responsive-nav__brand" href="/docs/">Ormo</a>
+  <NavigationMenu.Root class="responsive-nav__desktop" aria-label="Primary">
+    <NavigationMenu.List class="responsive-nav__list">
+      {
+        links.map((link) => (
+          <NavigationMenu.Item value={link.href}>
+            <NavigationMenu.Link href={link.href}>
+              {link.label}
+            </NavigationMenu.Link>
+          </NavigationMenu.Item>
+        ))
+      }
+    </NavigationMenu.List>
+  </NavigationMenu.Root>
+  <Drawer.Root class="responsive-nav__mobile" side="right">
+    <Drawer.Trigger class="responsive-nav__menu-button button">
+      <Menu size={18} aria-hidden="true" />
+      <span>Menu</span>
+    </Drawer.Trigger>
+    <Drawer.Portal>
+      <Drawer.Positioner class="drawer-positioner">
+        <Drawer.Backdrop class="drawer-backdrop" />
+        <Drawer.Content class="drawer-content">
+          <div class="drawer-header">
+            <Drawer.Title class="drawer-title">Ormo</Drawer.Title>
+            <Drawer.Close class="responsive-nav__close button">
+              <X size={18} aria-hidden="true" />
+              <span>Close</span>
+            </Drawer.Close>
+          </div>
+          <nav aria-label="Mobile primary">
+            {links.map((link) => <a href={link.href}>{link.label}</a>)}
+          </nav>
+        </Drawer.Content>
+      </Drawer.Positioner>
+    </Drawer.Portal>
+  </Drawer.Root>
+</header>

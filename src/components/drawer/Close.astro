@@ -1,0 +1,8 @@
+---
+import Button from "../button/Button.astro";
+import type { DrawerCloseProps } from "./types";
+type Props = DrawerCloseProps;
+const attributes: Props = Astro.props;
+---
+
+<Button {...attributes} data-ormo-drawer-close><slot /></Button>

@@ -1,0 +1,20 @@
+---
+import type { DrawerPositionerProps } from "./types";
+import { getDrawerSsrContext } from "../../internal/drawer-ssr-context";
+type Props = DrawerPositionerProps;
+const { tabindex = -1, ...attributes }: Props = Astro.props;
+const context = getDrawerSsrContext();
+---
+
+<dialog
+  {...attributes}
+  tabindex={tabindex}
+  role="dialog"
+  aria-modal={context?.modal ? "true" : undefined}
+  open={context?.open || undefined}
+  data-ormo-drawer-positioner
+  data-state={context?.open ? "open" : "closed"}
+  data-open={context?.open || undefined}
+>
+  <slot />
+</dialog>

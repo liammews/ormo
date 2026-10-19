@@ -1,0 +1,23 @@
+---
+import * as Drawer from "../../../src/components/drawer/index";
+---
+
+<Drawer.Root
+  id="site-drawer"
+  side="left"
+  modal={false}
+  defaultOpen
+  class="drawer-root"
+>
+  <Drawer.Trigger id="drawer-trigger">Menu</Drawer.Trigger>
+  <Drawer.Portal>
+    <Drawer.Positioner id="drawer-positioner">
+      <Drawer.Backdrop class="backdrop" />
+      <Drawer.Content class="content" finalFocus="#after-drawer">
+        <Drawer.Title as="h3" class="title">Navigation</Drawer.Title>
+        <Drawer.Description as="div">Browse this website.</Drawer.Description>
+        <Drawer.Close class="close">Close</Drawer.Close>
+      </Drawer.Content>
+    </Drawer.Positioner>
+  </Drawer.Portal>
+</Drawer.Root>

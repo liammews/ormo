@@ -8,6 +8,7 @@
   "checkbox": 4000,
   "combobox": 12400,
   "dialog": 4500,
+  "drawer": 5200,
   "dropdown-menu": 15000,
   "field": 5200,
   "fieldset": 0,

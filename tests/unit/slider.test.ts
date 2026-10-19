@@ -44,6 +44,76 @@ afterEach(() => {
 });
 
 describe("Slider runtime", () => {
+  it("releases inherited disabled state and preserves individually disabled thumbs", async () => {
+    const root = document.createElement("ormo-slider");
+    root.dataset.value = "[20,80]";
+    root.dataset.disabled = "";
+    root.innerHTML =
+      '<input type="range" aria-label="First" disabled data-ormo-slider-thumb data-thumb-disabled="false"><input type="range" aria-label="Second" disabled data-ormo-slider-thumb data-thumb-disabled>';
+    document.body.append(root);
+    root.disabled = false;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(thumbs(root).map((thumb) => thumb.disabled)).toEqual([false, true]);
+    root.remove();
+    document.body.append(root);
+    expect(thumbs(root).map((thumb) => thumb.disabled)).toEqual([false, true]);
+  });
+
+  it.each([
+    { min: 0, max: 97, step: 10, values: [25, 95], expected: [30, 90] },
+    {
+      min: -0.3,
+      max: 0.3,
+      step: 0.1,
+      values: [-0.25, 0.25],
+      expected: [-0.2, 0.3],
+    },
+    {
+      min: 0.05,
+      max: 0.36,
+      step: 0.1,
+      values: [0.1, 0.36],
+      expected: [0.15, 0.35],
+    },
+    {
+      min: 0,
+      max: 1e-6,
+      step: 1e-7,
+      values: [2.5e-7, 9.5e-7],
+      expected: [3e-7, 1e-6],
+    },
+  ])(
+    "normalises public values to the step: $min / $step",
+    ({ min, max, step, values, expected }) => {
+      const root = slider();
+      root.min = min;
+      root.max = max;
+      root.step = step;
+      root.value = values;
+      expect(root.value).toEqual(expected);
+      expect(thumbs(root).map((thumb) => thumb.valueAsNumber)).toEqual(
+        expected,
+      );
+    },
+  );
+
+  it("keeps values and events unchanged when reset is cancelled", async () => {
+    const form = document.createElement("form");
+    const root = slider();
+    form.append(root);
+    document.body.append(form);
+    root.value = [30, 70];
+    const listener = vi.fn();
+    root.addEventListener("ormo:value-change", listener);
+    form.addEventListener("reset", (event) => event.preventDefault());
+    // happy-dom resets native controls even when reset is cancelled.
+    form.dispatchEvent(new Event("reset", { bubbles: true, cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(root.value).toEqual([30, 70]);
+    expect(thumbs(root).map((thumb) => thumb.valueAsNumber)).toEqual([30, 70]);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   it("updates an uncontrolled value and geometry", () => {
     const root = slider();
     const listener = vi.fn();

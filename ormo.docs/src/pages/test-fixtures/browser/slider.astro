@@ -4,6 +4,24 @@ import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
 ---
 
 <BrowserFixtureLayout title="Slider">
+  <form data-rounded-slider>
+    <Slider.Root
+      defaultValue={[25, 95]}
+      min={0}
+      max={97}
+      step={10}
+      name="rounded"
+    >
+      <Slider.Thumb aria-label="Rounded minimum" />
+      <Slider.Thumb aria-label="Rounded maximum" />
+    </Slider.Root>
+  </form>
+  <section data-disabled-slider>
+    <Slider.Root defaultValue={[20, 80]} disabled>
+      <Slider.Thumb aria-label="Root disabled thumb" />
+      <Slider.Thumb aria-label="Individually disabled thumb" disabled />
+    </Slider.Root>
+  </section>
   <section data-single-slider>
     <label for="volume-thumb">Volume</label>
     <Slider.Root defaultValue={[30]} min={0} max={100} step={10} name="volume">

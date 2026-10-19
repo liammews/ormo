@@ -1,0 +1,7 @@
+---
+import type { DrawerDescriptionProps } from "./types";
+type Props = DrawerDescriptionProps;
+const { as: Tag = "p", ...attributes }: Props = Astro.props;
+---
+
+<Tag {...attributes} data-ormo-drawer-description><slot /></Tag>

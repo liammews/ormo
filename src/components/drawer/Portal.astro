@@ -1,0 +1,7 @@
+---
+import type { DrawerPortalProps } from "./types";
+type Props = DrawerPortalProps;
+const attributes: Props = Astro.props;
+---
+
+<div {...attributes} data-ormo-drawer-portal><slot /></div>

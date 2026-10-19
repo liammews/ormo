@@ -1,0 +1,33 @@
+---
+import * as Drawer from "@ormo/primitives/drawer";
+import "./index.css";
+---
+
+<Drawer.Root side="right" class="drawer-demo">
+  <Drawer.Trigger class="button">Open navigation</Drawer.Trigger>
+  <Drawer.Portal>
+    <Drawer.Positioner class="drawer-positioner">
+      <Drawer.Backdrop class="drawer-backdrop" />
+      <Drawer.Content class="drawer-content">
+        <div class="drawer-header">
+          <Drawer.Title class="drawer-title">Explore Ormo</Drawer.Title>
+          <Drawer.Close class="button" aria-label="Close navigation"
+            >Close</Drawer.Close
+          >
+        </div>
+        <Drawer.Description class="drawer-description"
+          >Accessible Astro primitives with no framework runtime.</Drawer.Description
+        >
+        <nav aria-label="Mobile">
+          <a href="/docs/">Introduction</a>
+          <a href="/docs/installation">Installation</a>
+          <details>
+            <summary>Components</summary><a
+              href="/docs/components/navigation-menu">Navigation menu</a
+            ><a href="/docs/components/dialog">Dialog</a>
+          </details>
+        </nav>
+      </Drawer.Content>
+    </Drawer.Positioner>
+  </Drawer.Portal>
+</Drawer.Root>

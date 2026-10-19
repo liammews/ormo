@@ -1,5 +1,6 @@
 ---
 import { renderWithSliderContext } from "../../internal/slider-ssr-context";
+import { normaliseSliderValues } from "../../internal/slider-values";
 import { styleToCssText } from "../../internal/style-to-css-text";
 import type { SliderRootProps } from "./types";
 
@@ -17,11 +18,11 @@ const {
   style,
   ...attributes
 } = Astro.props;
-const initialValues = [...(value ?? defaultValue ?? [min])].sort(
-  (a, b) => a - b,
-);
-const values = initialValues.map((entry) =>
-  Math.min(max, Math.max(min, entry)),
+const values = normaliseSliderValues(
+  value ?? defaultValue ?? [min],
+  min,
+  max,
+  step,
 );
 const span = max - min;
 const start =

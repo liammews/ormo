@@ -27,7 +27,8 @@ const context = getNumberFieldSsrContext();
   disabled={disabled || context?.disabled}
   readonly={readOnly || context?.readOnly}
   required={required || context?.required}
-  data-input-disabled={disabled ? "" : undefined}
-  data-input-readonly={readOnly ? "" : undefined}
+  data-input-disabled={disabled ? "" : "false"}
+  data-input-readonly={readOnly ? "" : "false"}
+  data-input-required={required ? "" : "false"}
   data-ormo-number-field-input
 />
