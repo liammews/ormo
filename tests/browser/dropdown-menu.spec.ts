@@ -1,6 +1,33 @@
 import { expect, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./helpers/axe";
 
+for (const input of ["mouse", "touch"] as const) {
+  test.describe(`${input} trigger toggle`, () => {
+    test.use({ hasTouch: input === "touch" });
+    test("closes on a second activation and can reopen", async ({ page }) => {
+      await page.goto("/test-fixtures/browser/dropdown-menu/");
+      const root = page.locator("#page-actions");
+      const trigger = root.locator("[data-ormo-dropdown-menu-trigger]").first();
+      const popup = root.getByRole("menu").first();
+      const icon = trigger.locator("svg").first();
+      const activate = async () => {
+        if (input === "touch") await icon.tap();
+        else await icon.click();
+      };
+      await activate();
+      await expect(popup).toBeVisible();
+      await activate();
+      await expect(popup).toBeHidden();
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(root).toHaveJSProperty("open", false);
+      if (input === "mouse") await expect(trigger).toBeFocused();
+      await activate();
+      await expect(popup).toBeVisible();
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    });
+  });
+}
+
 test("Dropdown Menu demo has no automatically detectable accessibility violations", async ({
   page,
 }) => {

@@ -348,4 +348,18 @@ describe("Select", () => {
     );
     expect(value.textContent).toBe("Authored placeholder");
   });
+  it("restores an authored popover target on disconnect", () => {
+    const root = createSelect();
+    const button = trigger(root);
+    root.remove();
+    button.setAttribute("popovertarget", "authored-popup");
+    document.body.append(root);
+    root.remove();
+    expect(button.getAttribute("popovertarget")).toBe("authored-popup");
+    document.body.append(root);
+    button.click();
+    expect(root.open).toBe(true);
+    button.click();
+    expect(root.open).toBe(false);
+  });
 });

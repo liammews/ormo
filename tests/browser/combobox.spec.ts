@@ -5,6 +5,34 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/test-fixtures/browser/combobox/");
 });
 
+for (const input of ["mouse", "touch"] as const) {
+  test.describe(`${input} trigger toggle`, () => {
+    test.use({ hasTouch: input === "touch" });
+    test("closes on a second activation and can reopen", async ({ page }) => {
+      await page.goto("/test-fixtures/browser/combobox/");
+      const root = page.locator("#combobox-country");
+      const trigger = root.locator("[data-ormo-combobox-toggle]").first();
+      const popup = root.getByRole("listbox").first();
+      const icon = trigger.locator("svg").first();
+      const activate = async () => {
+        if (input === "touch") await icon.tap();
+        else await icon.click();
+      };
+      await activate();
+      await expect(popup).toBeVisible();
+      await activate();
+      await expect(popup).toBeHidden();
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(root).toHaveJSProperty("open", false);
+      if (input === "mouse")
+        await expect(root.getByRole("combobox")).toBeFocused();
+      await activate();
+      await expect(popup).toBeVisible();
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    });
+  });
+}
+
 test("filters, navigates, selects, and clears", async ({ page }) => {
   const demo = page.locator('[data-combobox-demo="default"]');
   const root = demo.locator("ormo-combobox");

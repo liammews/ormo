@@ -353,6 +353,7 @@ export class OrmoCombobox extends HTMLElement {
     for (const toggle of this.querySelectorAll(toggleSelector)) {
       this.#snapshotAttributes(toggle, [
         "aria-controls",
+        "popovertarget",
         "aria-expanded",
         "disabled",
         "data-disabled",
@@ -387,6 +388,8 @@ export class OrmoCombobox extends HTMLElement {
     input.setAttribute("aria-required", control.required ? "true" : "false");
     for (const toggle of this.querySelectorAll<HTMLElement>(toggleSelector)) {
       toggle.setAttribute("aria-controls", content.id);
+      // Keep toggle presses inside the popover's native light-dismiss boundary.
+      toggle.setAttribute("popovertarget", content.id);
       toggle.setAttribute("aria-expanded", this.open ? "true" : "false");
     }
 
@@ -835,7 +838,12 @@ export class OrmoCombobox extends HTMLElement {
 
   #handlePointerDown = (event: PointerEvent): void => {
     const target = event.target;
-    if (target instanceof Element && target.closest(toggleSelector)) {
+    if (
+      event.pointerType === "mouse" &&
+      target instanceof Element &&
+      target.closest(toggleSelector)
+    ) {
+      // Preserve mouse focus without cancelling touch-generated clicks in WebKit.
       event.preventDefault();
     }
   };
@@ -844,6 +852,8 @@ export class OrmoCombobox extends HTMLElement {
     const target = event.target;
     if (!(target instanceof Element)) return;
     if (target.closest(toggleSelector)) {
+      // The runtime owns activation, including input focus and search state.
+      event.preventDefault();
       if (this.open) this.#hide("toggle");
       else this.#show("toggle", true);
       this.#input?.focus();

@@ -44,6 +44,7 @@ interface StyleValue {
 }
 
 interface TriggerSnapshot {
+  popoverTarget: string | null;
   ariaControls: string | null;
   ariaExpanded: string | null;
   state: string | null;
@@ -343,6 +344,7 @@ export class OrmoDropdownMenu extends HTMLElement {
       this.#managedTrigger = trigger;
       this.#managedContent = content;
       this.#triggerSnapshot = {
+        popoverTarget: trigger.getAttribute("popovertarget"),
         ariaControls: trigger.getAttribute("aria-controls"),
         ariaExpanded: trigger.getAttribute("aria-expanded"),
         state: trigger.getAttribute("data-state"),
@@ -359,6 +361,10 @@ export class OrmoDropdownMenu extends HTMLElement {
       this.#contentGeneratedId = true;
     }
     trigger.setAttribute("aria-controls", content.id);
+    // Native button association prevents light dismissal before our click handler.
+    if (trigger instanceof HTMLButtonElement) {
+      trigger.setAttribute("popovertarget", content.id);
+    }
     const anchor = `--ormo-dropdown-menu-${this.id || content.id}`;
     trigger.style.setProperty("anchor-name", anchor);
     trigger.style.setProperty("-webkit-anchor-name", anchor);
@@ -370,6 +376,11 @@ export class OrmoDropdownMenu extends HTMLElement {
 
   #releaseParts(): void {
     if (this.#managedTrigger && this.#triggerSnapshot) {
+      restoreAttribute(
+        this.#managedTrigger,
+        "popovertarget",
+        this.#triggerSnapshot.popoverTarget,
+      );
       restoreAttribute(
         this.#managedTrigger,
         "aria-controls",
@@ -508,6 +519,8 @@ export class OrmoDropdownMenu extends HTMLElement {
     const target = event.target as Element | null;
     const trigger = target?.closest<HTMLElement>(triggerSelector);
     if (trigger && belongsToRoot(trigger, this)) {
+      // Suppress the native toggle; preserve the runtime's menu and focus handling.
+      event.preventDefault();
       if (this.open) this.#close("trigger", false);
       else this.#open("none", "trigger");
       return;

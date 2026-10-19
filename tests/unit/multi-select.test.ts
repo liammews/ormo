@@ -283,4 +283,18 @@ describe("MultiSelect", () => {
     expect(trigger(root).textContent?.trim()).toBe("United Kingdom");
     expect(trigger(root).hasAttribute("aria-invalid")).toBe(false);
   });
+  it("restores an authored popover target on disconnect", () => {
+    const root = createMultiSelect();
+    const button = trigger(root);
+    root.remove();
+    button.setAttribute("popovertarget", "authored-popup");
+    document.body.append(root);
+    root.remove();
+    expect(button.getAttribute("popovertarget")).toBe("authored-popup");
+    document.body.append(root);
+    button.click();
+    expect(root.open).toBe(true);
+    button.click();
+    expect(root.open).toBe(false);
+  });
 });

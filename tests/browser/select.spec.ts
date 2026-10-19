@@ -1,9 +1,44 @@
+import type { OrmoSelectElement } from "../../src/components/select/types";
 import { expect, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./helpers/axe";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/test-fixtures/browser/select/");
 });
+
+for (const input of ["mouse", "touch"] as const) {
+  test.describe(`${input} trigger toggle`, () => {
+    test.use({ hasTouch: input === "touch" });
+
+    test("closes on a second activation and can reopen", async ({ page }) => {
+      const demo = page.locator('[data-select-demo="default"]');
+      const root = demo.locator("ormo-select");
+      const trigger = root.locator("[data-ormo-select-trigger]");
+      const icon = trigger.locator("[data-ormo-select-icon]");
+      const listbox = demo.getByRole("listbox");
+      const initialValue = await root.evaluate(
+        (element: OrmoSelectElement) => element.value,
+      );
+      const activate = async () => {
+        if (input === "touch") await icon.tap();
+        else await icon.click();
+      };
+
+      await expect(root).toHaveAttribute("data-enhanced", "");
+      await activate();
+      await expect(listbox).toBeVisible();
+      await activate();
+      await expect(listbox).toBeHidden();
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(root).toHaveJSProperty("open", false);
+      await expect(root).toHaveJSProperty("value", initialValue);
+      if (input === "mouse") await expect(trigger).toBeFocused();
+      await activate();
+      await expect(listbox).toBeVisible();
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    });
+  });
+}
 
 test("opens, navigates, selects, clears, and restores focus", async ({
   page,

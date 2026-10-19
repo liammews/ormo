@@ -267,4 +267,20 @@ describe("Combobox", () => {
     items(root)[0]?.click();
     expect(valueChange).toHaveBeenCalledTimes(2);
   });
+  it("restores an authored popover target and reconnects", () => {
+    const root = createCombobox();
+    const trigger = root.querySelector<HTMLButtonElement>(
+      "[data-ormo-combobox-toggle]",
+    )!;
+    root.remove();
+    trigger.setAttribute("popovertarget", "authored-popup");
+    document.body.append(root);
+    root.remove();
+    expect(trigger.getAttribute("popovertarget")).toBe("authored-popup");
+    document.body.append(root);
+    trigger.click();
+    expect(root.open).toBe(true);
+    trigger.click();
+    expect(root.open).toBe(false);
+  });
 });

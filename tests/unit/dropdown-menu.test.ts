@@ -266,4 +266,18 @@ describe("Dropdown Menu", () => {
       "actions-content",
     );
   });
+  it("restores an authored popover target and reconnects", () => {
+    const root = setup();
+    const trigger = root.querySelector<HTMLButtonElement>("button")!;
+    root.remove();
+    trigger.setAttribute("popovertarget", "authored-popup");
+    document.body.append(root);
+    root.remove();
+    expect(trigger.getAttribute("popovertarget")).toBe("authored-popup");
+    document.body.append(root);
+    trigger.click();
+    expect(root.open).toBe(true);
+    trigger.click();
+    expect(root.open).toBe(false);
+  });
 });

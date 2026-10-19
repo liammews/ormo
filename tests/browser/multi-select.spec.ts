@@ -1,9 +1,44 @@
+import type { OrmoMultiSelectElement } from "../../src/components/multi-select/types";
 import { expect, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./helpers/axe";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/test-fixtures/browser/multi-select/");
 });
+
+for (const input of ["mouse", "touch"] as const) {
+  test.describe(`${input} trigger toggle`, () => {
+    test.use({ hasTouch: input === "touch" });
+
+    test("closes on a second activation and can reopen", async ({ page }) => {
+      const demo = page.locator('[data-multi-select-demo="default"]');
+      const root = demo.locator("ormo-multi-select");
+      const trigger = root.locator("[data-ormo-multi-select-trigger]");
+      const icon = trigger.locator("[data-ormo-multi-select-icon]");
+      const listbox = demo.getByRole("listbox");
+      const initialValue = await root.evaluate(
+        (element: OrmoMultiSelectElement) => element.value,
+      );
+      const activate = async () => {
+        if (input === "touch") await icon.tap();
+        else await icon.click();
+      };
+
+      await expect(root).toHaveAttribute("data-enhanced", "");
+      await activate();
+      await expect(listbox).toBeVisible();
+      await activate();
+      await expect(listbox).toBeHidden();
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(root).toHaveJSProperty("open", false);
+      await expect(root).toHaveJSProperty("value", initialValue);
+      if (input === "mouse") await expect(trigger).toBeFocused();
+      await activate();
+      await expect(listbox).toBeVisible();
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    });
+  });
+}
 
 test("toggles multiple choices without closing and separates focus from selection", async ({
   page,
@@ -72,7 +107,9 @@ test("submits repeated values, validates required and resets all defaults", asyn
   const trigger = demo.getByRole("button", { name: "Countries", exact: true });
   await expect(trigger).toHaveAttribute("aria-invalid", "true");
   await expect(trigger).toBeFocused();
-  await trigger.click();
+  // Recover from native form validation with the keyboard in every browser.
+  await trigger.press("Escape");
+  await trigger.press("ArrowDown");
   await demo.getByRole("option", { name: "Canada", exact: true }).click();
   await demo.getByRole("listbox").press("Escape");
   await demo.getByRole("button", { name: "Submit countries" }).click();

@@ -360,6 +360,7 @@ export class OrmoMultiSelect extends HTMLElement {
     this.#snapshotAttributes(trigger, [
       "id",
       "aria-controls",
+      "popovertarget",
       "aria-expanded",
       "aria-labelledby",
       "aria-activedescendant",
@@ -419,6 +420,8 @@ export class OrmoMultiSelect extends HTMLElement {
     if (!content.id) content.id = `${baseId}-content`;
 
     trigger.setAttribute("aria-controls", content.id);
+    // Treat trigger presses as inside the popover for native light dismissal.
+    trigger.setAttribute("popovertarget", content.id);
     trigger.setAttribute("aria-expanded", this.open ? "true" : "false");
     content.setAttribute("aria-required", control.required ? "true" : "false");
     if (
@@ -811,6 +814,8 @@ export class OrmoMultiSelect extends HTMLElement {
     )
       return;
     if (target.closest(triggerSelector)) {
+      // The runtime handles activation; do not also run the native toggle.
+      event.preventDefault();
       if (this.open) this.#hide("trigger");
       else this.#show("trigger");
       return;
