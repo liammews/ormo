@@ -1,0 +1,9 @@
+{
+  "name": "ormo",
+  "compatibility_date": "2026-10-24",
+  "assets": {
+    "directory": "./ormo.docs/dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none",
+  },
+}

@@ -212,6 +212,7 @@
     "docs:dev": "pnpm --dir ormo.docs dev",
     "docs:build": "pnpm --dir ormo.docs build",
     "docs:preview": "pnpm --dir ormo.docs preview",
+    "docs:deploy": "pnpm docs:build && npx wrangler deploy",
     "scaffold:primitive": "node scripts/scaffold-primitive.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version",
