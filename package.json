@@ -1,6 +1,6 @@
 {
   "name": "@ormo/primitives",
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0-beta.3",
   "description": "Accessible, unstyled UI primitives for Astro.",
   "license": "MIT",
   "type": "module",

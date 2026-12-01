@@ -1,5 +1,26 @@
 # ormo.docs
 
+## 0.0.1-beta.1
+
+### Patch Changes
+
+- Updated dependencies [8d3b9e4]
+- Updated dependencies [c406a27]
+- Updated dependencies [fec0ec0]
+- Updated dependencies [fec0ec0]
+- Updated dependencies [fec0ec0]
+- Updated dependencies [fec0ec0]
+- Updated dependencies [8d3b9e4]
+- Updated dependencies [86860bd]
+- Updated dependencies [fec0ec0]
+- Updated dependencies [fec0ec0]
+- Updated dependencies [6a8564d]
+- Updated dependencies [fec0ec0]
+- Updated dependencies [7c74497]
+- Updated dependencies [fec0ec0]
+- Updated dependencies [fec0ec0]
+  - @ormo/primitives@0.1.0-beta.3
+
 ## 0.0.1-beta.0
 
 ### Patch Changes

@@ -1,5 +1,81 @@
 # @ormo/primitives
 
+## 0.1.0-beta.3
+
+### Minor Changes
+
+- 8d3b9e4: Add a native-first Drawer primitive for responsive site navigation and edge-aligned panels.
+- fec0ec0: Add native link rendering (`as="a"` / `href`) with accessible disabled-link
+  handling to `Button`; add `readOnly` to custom Select and MultiSelect; add
+  `data-count`, `data-has-value`, `format="count"`/`countLabel`, and
+  `data-clear-hovered` to MultiSelect; add `Breadcrumbs.Text`; add server-rendered
+  `aria-expanded` to `Drawer.Trigger`; and export Astro-native `*TriggerAttrs()`
+  helpers for overlay primitives.
+- fec0ec0: Add `validationBubble="native" | "none"` on `Field.Root` (and
+  `OrmoFieldElement.validationBubble`) to suppress the browser's native validation
+  bubble and focus the first invalid control in DOM order instead, expose the
+  validation `trigger` (`"blur" | "change" | "programmatic" | "submit"`) in
+  `FieldValidatorContext` and `ormo:field-state-change`, and relink
+  server-generated `Field.Label` `for` attributes to native controls that define
+  their own `id`.
+- fec0ec0: Allow `type="file"` on `Input`, add `as="textarea"` on `Field.Control`,
+  auto-populate empty `Field.Error` elements from the control's live
+  `validationMessage`, add `field.setError(message)`, export `validateFieldset`
+  and `setFormErrors`, and regenerate colliding IDs when form or list primitives
+  are cloned in the DOM.
+- fec0ec0: Expose `data-starting-style` and `data-ending-style` transitions across Select,
+  MultiSelect, Combobox, Autocomplete, DropdownMenu, Drawer, and NavigationMenu;
+  add `initialFocus` to `Drawer.Content`; add `open`, `defaultOpen`, writable
+  `open`, and `event.detail.trigger` to Dialog; and add safe-triangle submenu
+  hover intent plus unchecked indicator hiding to DropdownMenu.
+- fec0ec0: Add `Tabs.Indicator` with active tab position/size CSS variables, `data-active`,
+  `data-overflow-start`/`data-overflow-end` scroll overflow markers,
+  `hiddenUntilFound` with `beforematch` reveal, and automatic reveal of inactive
+  panels containing invalid form controls.
+- fec0ec0: Open Tooltip on focus only when the trigger matches `:focus-visible` (and not
+  during overlay focus restoration), cancel pending hover open timers when the
+  trigger is pressed, and add the `openOnFocus="visible" | "always"` prop and DOM
+  property on Tooltip Root. Overlay focus restoration now uses a shared
+  `restoreFocus` helper that passes `{ focusVisible: false }` on pointer-initiated
+  dismissals.
+
+### Patch Changes
+
+- c406a27: Add the MultiSelect primitive.
+- fec0ec0: Respect `willValidate` (including disabled ancestor `<fieldset>` elements) in
+  Field, CheckboxGroup, and RadioGroup validation. Controls barred from constraint
+  validation are skipped during `validate()`, custom validators, and form-submit
+  focus/error checks, and `Field` updates its disabled and invalid state when an
+  ancestor `<fieldset>` toggles `disabled`.
+- 8d3b9e4: Fix Slider disabled-state mutation loops and keep step-rounded values in sync
+  with native inputs. Preserve individual input restrictions when Number Field
+  root restrictions change. Respect cancelled form resets in both primitives.
+  Keep nested Drawer backdrop dismissal local and preserve open state and scroll
+  locking when a Drawer is reopened before its native close event arrives.
+- 86860bd: Fix Select, MultiSelect, Combobox toggle buttons and Dropdown Menu triggers
+  reopening after a second click or tap. Preserve authored popover targets on
+  disconnect. Allow Combobox touch activation in WebKit while retaining input
+  focus for mouse interaction.
+- fec0ec0: Align `OrmoValueChangeDetail` and `OrmoValueChangeEvent` in `src/events.ts` with
+  every primitive that emits `ormo:value-change`, including `Slider` (`number[]`,
+  `thumbIndex`, `"input" | "programmatic" | "reset"`) and `ToggleGroup`
+  (`previousValue`, `"item" | "programmatic" | "member-removed"`).
+- fec0ec0: Let consumer styles in cascade layers, such as Tailwind v4 utilities, style
+  MultiSelect and Drawer content without `!important`. MultiSelect runtime CSS no
+  longer resets border, padding, colour, background, overflow or margin on popup
+  content, and Drawer runtime selectors now use `:where()`.
+- 6a8564d: Let consumer styles in cascade layers, such as Tailwind v4 utilities, style
+  Tooltip, Popover, Select, Combobox, Autocomplete, Dropdown Menu and Preview Card
+  content without `!important`. The runtime CSS no longer resets border, padding,
+  colour, background, overflow or margin on popup content. Unstyled content now
+  shows the browser's default popover styles. Placement rules and the `sideOffset`
+  margin stay enforced.
+- 7c74497: Fix Slider arrow keys in RTL in Safari. WebKit does not mirror Left and Right
+  Arrow for an RTL range input, so the thumb moved against the arrow. The runtime
+  now handles these two keys for horizontal RTL Thumbs, so Left Arrow increases
+  and Right Arrow decreases the value in every browser. Other keys, LTR sliders,
+  and vertical sliders keep native behaviour.
+
 ## 0.1.0-beta.0
 
 ### Minor Changes
