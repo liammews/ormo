@@ -8,6 +8,8 @@ import {
   getCollectionItems,
   moveCollectionItem,
 } from "./collection-navigation";
+import { restoreFocus } from "./focus";
+import { endingStyleAttribute, PopupTransition } from "./popup-transition";
 import { Typeahead } from "./typeahead";
 import "./dropdown-menu.css";
 
@@ -116,6 +118,55 @@ function isOpen(content: HTMLElement | undefined): boolean {
   }
 }
 
+function isPointInTriangle(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number,
+): boolean {
+  const area = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    x3: number,
+    y3: number,
+  ) => (x1 - x3) * (y2 - y3) - (x2 - x3) * (y1 - y3);
+  const d1 = area(px, py, ax, ay, bx, by);
+  const d2 = area(px, py, bx, by, cx, cy);
+  const d3 = area(px, py, cx, cy, ax, ay);
+  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(hasNeg && hasPos);
+}
+
+function isMovingTowardSubmenu(
+  origin: { x: number; y: number } | undefined,
+  currentX: number,
+  currentY: number,
+  submenuContent: HTMLElement | undefined,
+): boolean {
+  if (!origin || !submenuContent) return false;
+  const rect = submenuContent.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return false;
+  const slop = 6;
+  const edgeX = origin.x <= rect.left ? rect.left : rect.right;
+  return isPointInTriangle(
+    currentX,
+    currentY,
+    origin.x,
+    origin.y,
+    edgeX,
+    rect.top - slop,
+    edgeX,
+    rect.bottom + slop,
+  );
+}
+
 function showPopover(content: HTMLElement): void {
   if (typeof content.showPopover === "function") content.showPopover();
   else content.setAttribute("data-open", "");
@@ -194,6 +245,8 @@ export class OrmoDropdownMenu extends HTMLElement {
   #positionedContent: HTMLElement | undefined;
   #rootStateSnapshot: string | null | undefined;
   #submenuCloseTimer: ReturnType<typeof setTimeout> | undefined;
+  #submenuOrigin: { x: number; y: number } | undefined;
+  #transition = new PopupTransition();
   #triggerSnapshot: TriggerSnapshot | undefined;
   #typeahead = new Typeahead();
 
@@ -249,6 +302,7 @@ export class OrmoDropdownMenu extends HTMLElement {
 
   disconnectedCallback(): void {
     connectedRoots.delete(this);
+    this.#transition.clear();
     this.#controller?.abort();
     this.#observer?.disconnect();
     this.#typeahead.clear();
@@ -271,6 +325,7 @@ export class OrmoDropdownMenu extends HTMLElement {
     const content = this.#content();
     if (!content || this.open || this.hasAttribute("data-disabled")) return;
     this.#pendingReason = "programmatic";
+    this.#transition.beginOpening(content, () => this.open);
     showPopover(content);
     this.#synchronise(true);
   }
@@ -461,6 +516,7 @@ export class OrmoDropdownMenu extends HTMLElement {
     const content = this.#content();
     if (!content || this.open) return;
     this.#pendingReason = reason;
+    this.#transition.beginOpening(content, () => this.open);
     showPopover(content);
     this.#synchronise(true);
     if (focus !== "none") {
@@ -469,17 +525,25 @@ export class OrmoDropdownMenu extends HTMLElement {
     }
   }
 
-  #close(reason: DropdownMenuOpenChangeReason, restoreFocus: boolean): void {
+  #close(
+    reason: DropdownMenuOpenChangeReason,
+    shouldRestoreFocus: boolean,
+  ): void {
     const content = this.#content();
     if (!content || !this.open) return;
     this.#pendingReason = reason;
+    this.#transition.beginClosing(content, () => this.open);
     hidePopover(content);
     for (const submenu of this.querySelectorAll<OrmoDropdownMenu>(tagName)) {
       if (submenu !== this && submenu.parentElement?.closest(tagName) === this)
         submenu.#close("programmatic", false);
     }
     this.#synchronise(false);
-    if (restoreFocus) this.#trigger()?.focus();
+    if (shouldRestoreFocus) {
+      restoreFocus(this.#trigger(), {
+        focusVisible: reason === "outside" ? false : undefined,
+      });
+    }
   }
 
   #emitOpenChange(open: boolean): void {
@@ -506,8 +570,12 @@ export class OrmoDropdownMenu extends HTMLElement {
   }
 
   #onToggle = (event: Event): void => {
-    if (event.target !== this.#content()) return;
+    const content = this.#content();
+    if (event.target !== content) return;
     const open = (event as ToggleEvent).newState === "open";
+    if (!open && content && !content.hasAttribute(endingStyleAttribute)) {
+      this.#transition.beginClosing(content, () => this.open);
+    }
     if (!open && this.#pendingReason === "programmatic") {
       this.#pendingReason = "outside";
     }
@@ -587,6 +655,7 @@ export class OrmoDropdownMenu extends HTMLElement {
     if (item && isItemOwnedByRoot(item, this)) {
       if (item.matches(subTriggerSelector)) {
         clearTimeout(this.#submenuCloseTimer);
+        this.#submenuOrigin = { x: event.clientX, y: event.clientY };
         item.focus({ preventScroll: true });
         const submenu = item.closest<OrmoDropdownMenu>(tagName);
         for (const sibling of this.querySelectorAll<OrmoDropdownMenu>(
@@ -602,24 +671,36 @@ export class OrmoDropdownMenu extends HTMLElement {
       } else {
         const openSubmenu = Array.from(
           this.querySelectorAll<OrmoDropdownMenu>(tagName),
-        ).some(
+        ).find(
           (submenu) =>
             submenu.parentElement?.closest(tagName) === this && submenu.open,
         );
         if (!openSubmenu) {
+          this.#submenuOrigin = undefined;
           item.focus({ preventScroll: true });
           return;
         }
+        const submenuContent = openSubmenu.#content();
+        const inSafeTriangle = isMovingTowardSubmenu(
+          this.#submenuOrigin,
+          event.clientX,
+          event.clientY,
+          submenuContent,
+        );
         clearTimeout(this.#submenuCloseTimer);
-        this.#submenuCloseTimer = setTimeout(() => {
-          item.focus({ preventScroll: true });
-          for (const submenu of this.querySelectorAll<OrmoDropdownMenu>(
-            tagName,
-          )) {
-            if (submenu.parentElement?.closest(tagName) === this)
-              submenu.#close("programmatic", false);
-          }
-        }, 120);
+        this.#submenuCloseTimer = setTimeout(
+          () => {
+            this.#submenuOrigin = undefined;
+            item.focus({ preventScroll: true });
+            for (const submenu of this.querySelectorAll<OrmoDropdownMenu>(
+              tagName,
+            )) {
+              if (submenu.parentElement?.closest(tagName) === this)
+                submenu.#close("programmatic", false);
+            }
+          },
+          inSafeTriangle ? 300 : 120,
+        );
       }
     }
   };

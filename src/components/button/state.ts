@@ -4,7 +4,7 @@ import {
 } from "../../runtime/button";
 
 export type ButtonElement =
-  HTMLButtonElement | HTMLDivElement | HTMLSpanElement;
+  HTMLButtonElement | HTMLAnchorElement | HTMLDivElement | HTMLSpanElement;
 
 export interface ButtonState {
   disabled?: boolean;
@@ -15,7 +15,9 @@ export interface ButtonState {
 const DISABLED_ATTR = "data-ormo-button-disabled";
 const FOCUSABLE_WHEN_DISABLED_ATTR = "data-focusable-when-disabled";
 const RESTORABLE_TABINDEX_ATTR = "data-ormo-button-tabindex";
+const RESTORABLE_HREF_ATTR = "data-ormo-button-href";
 const previousTabIndex = new WeakMap<HTMLElement, string | null>();
+const previousHref = new WeakMap<HTMLElement, string | null>();
 
 function assertButton(element: ButtonElement): void {
   if (!element.hasAttribute("data-ormo-button")) {
@@ -58,6 +60,7 @@ function setDisabled(
   focusableWhenDisabled: boolean,
 ): void {
   const isNativeButton = element.tagName === "BUTTON";
+  const isLink = element.tagName === "A";
   const wasDisabled = element.hasAttribute(DISABLED_ATTR);
 
   if (disabled) {
@@ -70,6 +73,9 @@ function setDisabled(
 
   if (!isNativeButton && disabled && !wasDisabled) {
     previousTabIndex.set(element, element.getAttribute("tabindex"));
+    if (isLink) {
+      previousHref.set(element, element.getAttribute("href"));
+    }
   }
 
   element.toggleAttribute(DISABLED_ATTR, disabled);
@@ -85,6 +91,47 @@ function setDisabled(
     } else {
       nativeElement.removeAttribute("aria-disabled");
       nativeElement.disabled = disabled;
+    }
+    return;
+  }
+
+  if (isLink) {
+    if (disabled) {
+      element.removeAttribute("href");
+      element.setAttribute("role", "link");
+      element.setAttribute("aria-disabled", "true");
+      if (focusableWhenDisabled) {
+        applyFocusableTabIndex(element, getRestorableTabIndex(element));
+      } else {
+        element.removeAttribute("tabindex");
+      }
+      return;
+    }
+
+    element.removeAttribute("aria-disabled");
+    if (!wasDisabled) {
+      return;
+    }
+
+    const restorableHref = previousHref.has(element)
+      ? previousHref.get(element)
+      : element.getAttribute(RESTORABLE_HREF_ATTR);
+    previousHref.delete(element);
+    element.removeAttribute(RESTORABLE_HREF_ATTR);
+
+    if (restorableHref !== undefined && restorableHref !== null) {
+      element.setAttribute("href", restorableHref);
+    }
+    if (element.getAttribute("role") === "link") {
+      element.removeAttribute("role");
+    }
+
+    const restorable = getRestorableTabIndex(element);
+    previousTabIndex.delete(element);
+    if (restorable === null || restorable === undefined) {
+      element.removeAttribute("tabindex");
+    } else {
+      element.setAttribute("tabindex", restorable);
     }
     return;
   }

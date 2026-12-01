@@ -125,7 +125,7 @@ The component forwards the relevant native HTML attributes except where it owns 
 
 ### Button
 
-`Button` renders `<button>`, `<div>`, or `<span>` according to `as`. Rendering mode is inferred exclusively from `as`.
+`Button` renders `<button>`, `<a>`, `<div>`, or `<span>` according to `as` (or `<a>` when `href` is set). Rendering mode is inferred from `as` and `href`.
 
 <PropsTable
   id="button-props"
@@ -133,10 +133,16 @@ The component forwards the relevant native HTML attributes except where it owns 
   rows={[
     {
       name: "as",
-      type: '"button" | "div" | "span"',
+      type: '"button" | "a" | "div" | "span"',
       defaultValue: '"button"',
       description:
-        "Selects the rendered element. Prefer the native button unless surrounding markup makes it unavailable.",
+        'Selects the rendered element. Use as="a" or pass href to render a native anchor with disabled-link handling.',
+    },
+    {
+      name: "href",
+      type: "string",
+      description:
+        "Sets the link destination and renders a native <a> element. Omitted from the DOM while disabled so navigation is blocked even without JavaScript.",
     },
     {
       name: "type",
@@ -214,6 +220,7 @@ The component does not render a custom element or emit button-specific events. U
 
 type ButtonElement =
 | HTMLButtonElement
+| HTMLAnchorElement
 | HTMLDivElement
 | HTMLSpanElement;
 

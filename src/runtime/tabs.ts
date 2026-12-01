@@ -7,9 +7,11 @@ import {
   moveCollectionItem,
   setRovingTabStop,
 } from "./collection-navigation";
+import { ensureUniqueId } from "./unique-id";
 
 const tagName = "ormo-tabs";
 const listSelector = "[data-ormo-tabs-list]";
+const indicatorSelector = "[data-ormo-tabs-indicator]";
 const tabSelector = "[data-ormo-tabs-tab]";
 const panelSelector = "[data-ormo-tabs-panel]";
 
@@ -128,9 +130,12 @@ export class OrmoTabs extends HTMLElement implements OrmoTabsElement {
     "data-orientation",
     "data-activate-on-focus",
     "data-loop-focus",
+    "data-hidden-until-found",
   ];
 
   #controller: AbortController | undefined;
+  #listController: AbortController | undefined;
+  #resizeObserver: ResizeObserver | undefined;
   #authoredTabDisabled = new WeakMap<HTMLButtonElement, boolean>();
   #lastAppliedTabDisabled = new WeakMap<HTMLButtonElement, boolean>();
   #initialized = false;
@@ -146,21 +151,27 @@ export class OrmoTabs extends HTMLElement implements OrmoTabsElement {
     this.#initialized = true;
     this.#controller?.abort();
     this.#controller = new AbortController();
+    const { signal } = this.#controller;
 
-    this.addEventListener("click", this.#handleClick, {
-      signal: this.#controller.signal,
+    this.addEventListener("click", this.#handleClick, { signal });
+    this.addEventListener("keydown", this.#handleKeydown, { signal });
+    this.addEventListener("focusout", this.#handleFocusOut, { signal });
+    this.addEventListener("beforematch", this.#handleRevealPanel, {
+      capture: true,
+      signal,
     });
-    this.addEventListener("keydown", this.#handleKeydown, {
-      signal: this.#controller.signal,
+    this.addEventListener("invalid", this.#handleRevealPanel, {
+      capture: true,
+      signal,
     });
-    this.addEventListener("focusout", this.#handleFocusOut, {
-      signal: this.#controller.signal,
-    });
+    this.#bindLists();
+    this.#syncLayout();
 
     this.#observer?.disconnect();
     this.#observer = new MutationObserver(() => {
       const previous = this.value;
       this.#prepareParts();
+      this.#bindLists();
       const next = this.#resolveValue(previous);
       if (next !== previous) {
         this.#requestValue(next, false);
@@ -178,6 +189,10 @@ export class OrmoTabs extends HTMLElement implements OrmoTabsElement {
   disconnectedCallback(): void {
     this.#controller?.abort();
     this.#controller = undefined;
+    this.#listController?.abort();
+    this.#listController = undefined;
+    this.#resizeObserver?.disconnect();
+    this.#resizeObserver = undefined;
     this.#observer?.disconnect();
     this.#observer = undefined;
   }
@@ -243,6 +258,14 @@ export class OrmoTabs extends HTMLElement implements OrmoTabsElement {
     this.toggleAttribute("data-disabled", disabled);
   }
 
+  get hiddenUntilFound(): boolean {
+    return this.hasAttribute("data-hidden-until-found");
+  }
+
+  set hiddenUntilFound(value: boolean) {
+    this.toggleAttribute("data-hidden-until-found", value);
+  }
+
   #getParts(): TabsPart[] {
     const panelsByValue = new Map<string, HTMLElement>();
 
@@ -296,10 +319,7 @@ export class OrmoTabs extends HTMLElement implements OrmoTabsElement {
   }
 
   #prepareParts(): void {
-    if (!this.id) {
-      generatedId += 1;
-      this.id = `ormo-tabs-${generatedId}`;
-    }
+    ensureUniqueId(this, `ormo-tabs-${++generatedId}`);
 
     const orientation = this.orientation;
 
@@ -316,9 +336,9 @@ export class OrmoTabs extends HTMLElement implements OrmoTabsElement {
     this.#getParts().forEach(({ tab, panel, disabled }, index) => {
       const indexValue = String(index);
 
-      tab.id ||= `${this.id}-tab-${index + 1}`;
+      ensureUniqueId(tab, `${this.id}-tab-${index + 1}`);
       if (panel) {
-        panel.id ||= `${this.id}-panel-${index + 1}`;
+        ensureUniqueId(panel, `${this.id}-panel-${index + 1}`);
         tab.setAttribute("aria-controls", panel.id);
         panel.setAttribute("aria-labelledby", tab.id);
         panel.dataset.orientation = orientation;
@@ -359,11 +379,13 @@ export class OrmoTabs extends HTMLElement implements OrmoTabsElement {
   }
 
   #applyValue(value: string): void {
+    const hiddenValue = this.hiddenUntilFound ? "until-found" : "";
     this.#getParts().forEach(({ tab, panel, value: partValue, disabled }) => {
       const selected = partValue === value;
       const state = selected ? "active" : "inactive";
 
       tab.dataset.state = state;
+      tab.toggleAttribute("data-active", selected);
       tab.setAttribute("aria-selected", selected ? "true" : "false");
       tab.tabIndex = selected ? 0 : -1;
       tab.toggleAttribute("data-disabled", disabled);
@@ -374,12 +396,108 @@ export class OrmoTabs extends HTMLElement implements OrmoTabsElement {
           panel.removeAttribute("hidden");
           panel.tabIndex = 0;
         } else {
-          panel.setAttribute("hidden", "");
+          panel.setAttribute("hidden", hiddenValue);
           panel.removeAttribute("tabindex");
         }
       }
     });
+    this.#syncLayout();
   }
+
+  #bindLists(): void {
+    this.#listController?.abort();
+    this.#listController = new AbortController();
+    this.#resizeObserver?.disconnect();
+    if (typeof ResizeObserver !== "undefined") {
+      this.#resizeObserver = new ResizeObserver(() => this.#syncLayout());
+    }
+
+    for (const list of this.querySelectorAll<HTMLElement>(listSelector)) {
+      if (!belongsToRoot(list, this)) continue;
+      list.addEventListener("scroll", this.#handleListScroll, {
+        passive: true,
+        signal: this.#listController.signal,
+      });
+      this.#resizeObserver?.observe(list);
+    }
+
+    for (const { tab } of this.#getParts()) {
+      this.#resizeObserver?.observe(tab);
+    }
+  }
+
+  #syncLayout(): void {
+    const orientation = this.orientation;
+    const activeTab = this.#getParts().find(
+      ({ tab }) => tab.dataset.state === "active",
+    )?.tab;
+
+    for (const list of this.querySelectorAll<HTMLElement>(listSelector)) {
+      if (!belongsToRoot(list, this)) continue;
+
+      const vertical = orientation === "vertical";
+      const scrollPos = vertical ? list.scrollTop : Math.abs(list.scrollLeft);
+      const maxScroll = vertical
+        ? list.scrollHeight - list.clientHeight
+        : list.scrollWidth - list.clientWidth;
+
+      list.toggleAttribute("data-overflow-start", scrollPos > 1);
+      list.toggleAttribute("data-overflow-end", maxScroll - scrollPos > 1);
+
+      const tabInList =
+        activeTab && list.contains(activeTab) ? activeTab : undefined;
+      for (const indicator of list.querySelectorAll<HTMLElement>(
+        indicatorSelector,
+      )) {
+        if (!belongsToRoot(indicator, this)) continue;
+        indicator.dataset.orientation = orientation;
+        indicator.toggleAttribute("data-ready", Boolean(tabInList));
+        if (!tabInList) continue;
+
+        const left = tabInList.offsetLeft;
+        const top = tabInList.offsetTop;
+        const width = tabInList.offsetWidth;
+        const height = tabInList.offsetHeight;
+        indicator.style.setProperty(
+          "--ormo-tabs-indicator-offset",
+          `${vertical ? top : left}px`,
+        );
+        indicator.style.setProperty(
+          "--ormo-tabs-indicator-size",
+          `${vertical ? height : width}px`,
+        );
+        indicator.style.setProperty("--ormo-tabs-indicator-left", `${left}px`);
+        indicator.style.setProperty("--ormo-tabs-indicator-top", `${top}px`);
+        indicator.style.setProperty(
+          "--ormo-tabs-indicator-width",
+          `${width}px`,
+        );
+        indicator.style.setProperty(
+          "--ormo-tabs-indicator-height",
+          `${height}px`,
+        );
+      }
+    }
+  }
+
+  #handleListScroll = (): void => {
+    this.#syncLayout();
+  };
+
+  #handleRevealPanel = (event: Event): void => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const panel = target.closest<HTMLElement>(panelSelector);
+    if (!panel || !belongsToRoot(panel, this)) return;
+    const panelValue = panel.dataset.value;
+    if (!panelValue || panelValue === this.value) return;
+
+    const matchingPart = this.#getParts().find(
+      (part) => part.value === panelValue && !part.disabled,
+    );
+    if (!matchingPart) return;
+    this.#requestValue(panelValue, false);
+  };
 
   #requestValue(value: string, cancelable = true): void {
     const normalizedValue = this.#resolveValue(value);

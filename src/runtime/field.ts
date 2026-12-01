@@ -3,12 +3,18 @@ import type { OrmoRadioGroupElement } from "../components/radio/types";
 import type {
   FieldControlElement,
   FieldState,
+  FieldValidationBubble,
   FieldValidationMode,
+  FieldValidationTrigger,
   FieldValidator,
   FieldValidityMatch,
   OrmoFieldElement,
 } from "../components/field/types";
-import { registerField, unregisterField } from "./field-form";
+import {
+  registerField,
+  scheduleInvalidFocus,
+  unregisterField,
+} from "./field-form";
 import {
   getRelationshipTokens,
   prepareFieldRelationshipIds,
@@ -17,9 +23,12 @@ import {
 import {
   checkValidityWithoutRevalidation,
   getValidatorContext,
+  isFieldControl,
+  isInDisabledFieldset,
   isInternallyCheckedControl,
   reportValidityWithoutRevalidation,
   validityCheckWithoutRevalidation,
+  willValidateControl,
 } from "./field-validation";
 
 const tagName = "ormo-field";
@@ -56,14 +65,6 @@ const validityMatches: Exclude<FieldValidityMatch, boolean>[] = [
 
 function belongsToRoot(element: Element, root: HTMLElement): boolean {
   return element.closest(tagName) === root;
-}
-
-function isFieldControl(element: Element): element is FieldControlElement {
-  return (
-    element instanceof HTMLInputElement ||
-    element instanceof HTMLSelectElement ||
-    element instanceof HTMLTextAreaElement
-  );
 }
 
 function getControlValue(control: FieldControlElement): string {
@@ -128,14 +129,27 @@ function getGroupValue(group: OrmoFieldGroupElement): string {
     : (group.value ?? "");
 }
 
-function getGroupControl(
-  group: OrmoFieldGroupElement,
-): HTMLInputElement | undefined {
+function getGroupControls(group: OrmoFieldGroupElement): HTMLInputElement[] {
   const selector =
     group.localName === "ormo-radio-group"
       ? 'input[type="radio"]'
       : 'input[type="checkbox"]:not([data-ormo-checkbox-parent])';
-  return group.querySelector<HTMLInputElement>(selector) ?? undefined;
+  return Array.from(group.querySelectorAll<HTMLInputElement>(selector));
+}
+
+function getGroupControl(
+  group: OrmoFieldGroupElement,
+): HTMLInputElement | undefined {
+  const controls = getGroupControls(group);
+  return controls.find(willValidateControl) ?? controls[0];
+}
+
+function isGroupValidatable(group: OrmoFieldGroupElement): boolean {
+  if (group.disabled || isInDisabledFieldset(group)) {
+    return false;
+  }
+  const controls = getGroupControls(group);
+  return controls.length === 0 || controls.some(willValidateControl);
 }
 
 function checkGroupValidityWithoutRevalidation(
@@ -152,16 +166,11 @@ export function validateField(root: HTMLElement): void {
     return;
   }
 
-  const group = Array.from(root.querySelectorAll(fieldGroupSelector))
-    .filter((element) => belongsToRoot(element, root))
-    .find(isFieldGroup);
-  const controls = Array.from(root.querySelectorAll(controlSelector))
-    .filter((element) => belongsToRoot(element, root))
+  const group = queryOwned(root, fieldGroupSelector).find(isFieldGroup);
+  const controls = queryOwned(root, controlSelector)
     .filter(isFieldControl)
     .filter((control) => !control.closest(fieldGroupSelector));
-  const labels = Array.from(
-    root.querySelectorAll<HTMLLabelElement>(labelSelector),
-  ).filter((element) => belongsToRoot(element, root));
+  const labels = queryOwned<HTMLLabelElement>(root, labelSelector);
 
   if (group) {
     const groupName =
@@ -224,6 +233,18 @@ export function validateField(root: HTMLElement): void {
     });
 }
 
+function setOrRemoveAttribute(
+  element: Element,
+  name: string,
+  value: string | null,
+): void {
+  if (value === null || value === "") {
+    element.removeAttribute(name);
+  } else {
+    element.setAttribute(name, value);
+  }
+}
+
 function setStateAttribute(
   elements: Element[],
   name: `data-${string}`,
@@ -237,15 +258,17 @@ function setStateAttribute(
 }
 
 function statesEqual(left: FieldState, right: FieldState): boolean {
-  return (
-    left.disabled === right.disabled &&
-    left.dirty === right.dirty &&
-    left.filled === right.filled &&
-    left.focused === right.focused &&
-    left.invalid === right.invalid &&
-    left.touched === right.touched &&
-    left.valid === right.valid &&
-    left.validating === right.validating
+  return (Object.keys(left) as Array<keyof FieldState>).every(
+    (key) => left[key] === right[key],
+  );
+}
+
+function queryOwned<T extends Element>(
+  root: HTMLElement,
+  selector: string,
+): T[] {
+  return Array.from(root.querySelectorAll<T>(selector)).filter((element) =>
+    belongsToRoot(element, root),
   );
 }
 
@@ -263,11 +286,10 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
   #invalidOverride = false;
   #originalAriaInvalid: string | null = null;
   #managedAriaInvalid: string | null | undefined;
-  #originalGroupAriaInvalid: string | null = null;
-  #managedGroupAriaInvalid: string | null | undefined;
   #authoredDescribedByIds = new Set<string>();
   #managedDescribedByIds = new Set<string>();
   #managedLabels = new Set<HTMLLabelElement>();
+  #autoMessageErrors = new WeakMap<HTMLElement, boolean>();
   #focused = false;
   #touched = false;
   #validated = false;
@@ -276,6 +298,7 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
   #validator: FieldValidator | undefined;
   #validatorApplied = false;
   #validatorGeneration = 0;
+  #activeValidationTrigger: FieldValidationTrigger | undefined;
   #previousState: FieldState | undefined;
 
   connectedCallback(): void {
@@ -285,30 +308,22 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
 
     this.#controller?.abort();
     this.#controller = new AbortController();
+    const { signal } = this.#controller;
 
-    this.addEventListener("input", this.#handleInput, {
-      signal: this.#controller.signal,
-    });
-    this.addEventListener("change", this.#handleGroupChange, {
-      signal: this.#controller.signal,
-    });
+    this.addEventListener("input", this.#handleInput, { signal });
+    this.addEventListener("change", this.#handleGroupChange, { signal });
     this.addEventListener("ormo:value-change", this.#handleGroupChange, {
-      signal: this.#controller.signal,
+      signal,
     });
-    this.addEventListener("focusin", this.#handleFocusIn, {
-      signal: this.#controller.signal,
-    });
-    this.addEventListener("focusout", this.#handleFocusOut, {
-      signal: this.#controller.signal,
-    });
+    this.addEventListener("focusin", this.#handleFocusIn, { signal });
+    this.addEventListener("focusout", this.#handleFocusOut, { signal });
     this.addEventListener("invalid", this.#handleInvalid, {
       capture: true,
-      signal: this.#controller.signal,
+      signal,
     });
 
     const parts = this.#getParts();
-    this.#setGroup(parts.group);
-    this.#setControl(parts.group ? undefined : parts.control);
+    this.#syncTarget(parts.control, parts.group);
     this.#prepareRelationships(parts);
     this.#bindForm();
     this.#applyState();
@@ -338,6 +353,16 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
       childList: true,
       subtree: true,
     });
+    for (
+      let ancestor = this.parentElement?.closest("fieldset");
+      ancestor;
+      ancestor = ancestor.parentElement?.closest("fieldset")
+    ) {
+      this.#observer.observe(ancestor, {
+        attributeFilter: ["disabled"],
+        attributes: true,
+      });
+    }
     this.#initialized = true;
   }
 
@@ -370,37 +395,28 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
   }
 
   set disabled(value: boolean) {
-    if (this.#group) {
-      this.#group.disabled = value;
-    } else if (this.#control) {
-      this.#control.disabled = value;
-    }
+    const target = this.#group ?? this.#control;
+    if (target) target.disabled = value;
     this.#applyState();
   }
 
   get name(): string {
-    return this.#group?.name ?? this.#control?.name ?? "";
+    return (this.#group ?? this.#control)?.name ?? "";
   }
 
   set name(value: string) {
-    if (this.#group) {
-      this.#group.name = value;
-    } else if (this.#control) {
-      this.#control.name = value;
-    }
+    const target = this.#group ?? this.#control;
+    if (target) target.name = value;
     this.#applyState();
   }
 
   get required(): boolean {
-    return this.#group?.required ?? this.#control?.required ?? false;
+    return (this.#group ?? this.#control)?.required ?? false;
   }
 
   set required(value: boolean) {
-    if (this.#group) {
-      this.#group.required = value;
-    } else if (this.#control) {
-      this.#control.required = value;
-    }
+    const target = this.#group ?? this.#control;
+    if (target) target.required = value;
     this.#applyState();
   }
 
@@ -415,6 +431,18 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
       this.#control.readOnly = value;
     }
     this.#applyState();
+  }
+
+  get validationBubble(): FieldValidationBubble {
+    return this.dataset.validationBubble === "none" ? "none" : "native";
+  }
+
+  set validationBubble(value: FieldValidationBubble) {
+    if (value === "none") {
+      this.dataset.validationBubble = "none";
+    } else {
+      delete this.dataset.validationBubble;
+    }
   }
 
   get validationMode(): FieldValidationMode {
@@ -444,80 +472,96 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
   set validator(value: FieldValidator | undefined) {
     this.#cancelValidation();
     this.#validator = value;
-    const validatorControl =
-      this.#control ?? (this.#group && getGroupControl(this.#group));
-
-    if (validatorControl && this.#validatorApplied) {
-      validatorControl.setCustomValidity("");
-      this.#validatorApplied = false;
-    }
-
-    this.#validationFailed = false;
+    this.#clearValidatorError();
 
     if (value && this.#validated) {
-      void this.#runValidator().then(() => this.#applyState());
+      void this.#runValidator("programmatic").then(() =>
+        this.#applyState("programmatic"),
+      );
     }
 
     this.#applyState();
   }
 
-  async validate(): Promise<boolean> {
-    this.#validated = true;
-    this.#clearDebounce();
-    const validationSucceeded = await this.#runValidator();
+  #validatorControl(): FieldControlElement | undefined {
+    const candidate =
+      this.#control ?? (this.#group && getGroupControl(this.#group));
+    return candidate && isFieldControl(candidate) ? candidate : undefined;
+  }
 
-    if (this.#group) {
-      const valid = checkGroupValidityWithoutRevalidation(this.#group);
-      this.#applyState();
-      return validationSucceeded && valid && !this.state.invalid;
-    }
-
-    const control = this.#control;
+  setError(message: string | null): void {
+    this.#cancelValidation();
+    const control = this.#validatorControl();
 
     if (!control) {
+      this.#invalidOverride = Boolean(message);
+    } else if (message) {
+      this.#validated = true;
+      this.#validationFailed = false;
+      control.setCustomValidity(message);
+      this.#validatorApplied = true;
+    } else {
+      this.#clearValidatorError();
+    }
+
+    this.#applyState("programmatic");
+  }
+
+  async validate(
+    trigger: FieldValidationTrigger = "programmatic",
+  ): Promise<boolean> {
+    this.#clearDebounce();
+    if (!this.#group && !this.#control) {
       return true;
     }
 
-    const valid = checkValidityWithoutRevalidation(control);
-    this.#applyState();
-    return validationSucceeded && valid && !this.state.invalid;
+    const previousTrigger = this.#activeValidationTrigger;
+    this.#activeValidationTrigger = trigger;
+
+    try {
+      if (!this.#canValidate()) {
+        this.#cancelValidation();
+        this.#clearValidatorError();
+        this.#applyState(trigger);
+        return !this.state.invalid;
+      }
+
+      this.#validated = true;
+      const validationSucceeded = await this.#runValidator(trigger);
+      const valid = this.#group
+        ? checkGroupValidityWithoutRevalidation(this.#group)
+        : checkValidityWithoutRevalidation(this.#control!);
+      this.#applyState(trigger);
+      return validationSucceeded && valid && !this.state.invalid;
+    } finally {
+      this.#activeValidationTrigger = previousTrigger;
+    }
+  }
+
+  #canValidate(): boolean {
+    if (this.#group) {
+      return isGroupValidatable(this.#group);
+    }
+    return this.#control !== undefined && willValidateControl(this.#control);
   }
 
   #getParts(): FieldParts {
-    const group = Array.from(this.querySelectorAll(fieldGroupSelector))
-      .filter((element) => belongsToRoot(element, this))
-      .find(isFieldGroup);
-    const controls = Array.from(this.querySelectorAll(controlSelector))
-      .filter((element) => belongsToRoot(element, this))
+    const group = queryOwned(this, fieldGroupSelector).find(isFieldGroup);
+    const controls = queryOwned(this, controlSelector)
       .filter(isFieldControl)
       .filter((control) => !group || !control.closest(fieldGroupSelector));
-    const labels = Array.from(
-      this.querySelectorAll<HTMLLabelElement>(labelSelector),
-    ).filter((element) => belongsToRoot(element, this));
-    const descriptions = Array.from(
-      this.querySelectorAll<HTMLElement>(descriptionSelector),
-    ).filter((element) => belongsToRoot(element, this));
-    const errors = Array.from(
-      this.querySelectorAll<HTMLElement>(errorSelector),
-    ).filter((element) => belongsToRoot(element, this));
 
     return {
       control: group ? undefined : controls[0],
       controls,
       group,
-      labels,
-      descriptions,
-      errors,
+      labels: queryOwned<HTMLLabelElement>(this, labelSelector),
+      descriptions: queryOwned<HTMLElement>(this, descriptionSelector),
+      errors: queryOwned<HTMLElement>(this, errorSelector),
     };
   }
 
-  #setGroup(group: OrmoFieldGroupElement | undefined): void {
-    if (group === this.#group) {
-      return;
-    }
-
-    this.#releaseGroup();
-    this.#group = group;
+  #resetTargetState(): void {
     this.#managedDescribedByIds.clear();
     this.#authoredDescribedByIds.clear();
     this.#touched = false;
@@ -526,112 +570,67 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
     this.#validatorApplied = false;
     this.#validationFailed = false;
     this.#cancelValidation();
+  }
 
-    if (!group) {
-      this.#initialValue = "";
-      this.#originalGroupAriaInvalid = null;
-      this.#managedGroupAriaInvalid = undefined;
+  #releaseTarget(
+    target: HTMLElement | undefined,
+    originalAriaInvalid: string | null,
+  ): void {
+    if (!target) {
       return;
     }
 
-    this.#initialValue = getGroupValue(group);
-    this.#originalGroupAriaInvalid = group.hasAttribute(
-      "data-ormo-field-inherited-invalid",
-    )
-      ? null
-      : group.getAttribute("aria-invalid");
-    this.#managedGroupAriaInvalid = undefined;
-    this.#authoredDescribedByIds = new Set(
-      getRelationshipTokens(group.getAttribute("aria-describedby")),
+    setOrRemoveAttribute(target, "aria-invalid", originalAriaInvalid);
+    setOrRemoveAttribute(
+      target,
+      "aria-describedby",
+      Array.from(this.#authoredDescribedByIds).join(" "),
     );
-    this.#focused = group.contains(group.ownerDocument.activeElement);
   }
 
-  #releaseGroup(): void {
-    const group = this.#group;
-
-    if (!group) {
-      return;
+  #syncTarget(
+    control: FieldControlElement | undefined,
+    group: OrmoFieldGroupElement | undefined,
+  ): boolean {
+    const nextControl = group ? undefined : control;
+    if (group === this.#group && nextControl === this.#control) {
+      return false;
     }
 
-    if (this.#validatorApplied) {
-      getGroupControl(group)?.setCustomValidity("");
-      this.#validatorApplied = false;
+    if (this.#group) {
+      this.#clearValidatorError();
     }
+    this.#releaseTarget(
+      this.#group ?? this.#control,
+      this.#originalAriaInvalid,
+    );
+    this.#group = group;
+    this.#control = nextControl;
+    this.#resetTargetState();
+    this.#managedAriaInvalid = undefined;
 
-    if (this.#originalGroupAriaInvalid === null) {
-      group.removeAttribute("aria-invalid");
-    } else {
-      group.setAttribute("aria-invalid", this.#originalGroupAriaInvalid);
-    }
-    this.#managedGroupAriaInvalid = undefined;
-
-    const describedBy = Array.from(this.#authoredDescribedByIds).join(" ");
-
-    if (describedBy) {
-      group.setAttribute("aria-describedby", describedBy);
-    } else {
-      group.removeAttribute("aria-describedby");
-    }
-  }
-
-  #setControl(control: FieldControlElement | undefined): void {
-    if (control === this.#control) {
-      return;
-    }
-
-    this.#releaseControl();
-    this.#control = control;
-    this.#managedDescribedByIds.clear();
-    this.#authoredDescribedByIds.clear();
-    this.#touched = false;
-    this.#validated = false;
-    this.#focused = false;
-    this.#validatorApplied = false;
-    this.#validationFailed = false;
-    this.#cancelValidation();
-
-    if (!control) {
+    const target = group ?? nextControl;
+    if (!target) {
       this.#initialValue = "";
       this.#originalAriaInvalid = null;
-      this.#managedAriaInvalid = undefined;
-      return;
+      return true;
     }
 
-    this.#initialValue = getControlValue(control);
-    this.#originalAriaInvalid = control.hasAttribute(
+    this.#initialValue = group
+      ? getGroupValue(group)
+      : getControlValue(nextControl!);
+    this.#originalAriaInvalid = target.hasAttribute(
       "data-ormo-field-inherited-invalid",
     )
       ? null
-      : control.getAttribute("aria-invalid");
-    this.#managedAriaInvalid = undefined;
+      : target.getAttribute("aria-invalid");
     this.#authoredDescribedByIds = new Set(
-      getRelationshipTokens(control.getAttribute("aria-describedby")),
+      getRelationshipTokens(target.getAttribute("aria-describedby")),
     );
-    this.#focused = control === control.ownerDocument.activeElement;
-  }
-
-  #releaseControl(): void {
-    const control = this.#control;
-
-    if (!control) {
-      return;
-    }
-
-    if (this.#originalAriaInvalid === null) {
-      control.removeAttribute("aria-invalid");
-    } else {
-      control.setAttribute("aria-invalid", this.#originalAriaInvalid);
-    }
-    this.#managedAriaInvalid = undefined;
-
-    const describedBy = Array.from(this.#authoredDescribedByIds).join(" ");
-
-    if (describedBy) {
-      control.setAttribute("aria-describedby", describedBy);
-    } else {
-      control.removeAttribute("aria-describedby");
-    }
+    this.#focused = group
+      ? group.contains(group.ownerDocument.activeElement)
+      : nextControl === nextControl?.ownerDocument.activeElement;
+    return true;
   }
 
   #prepareRelationships(parts: FieldParts): void {
@@ -719,11 +718,29 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
     this.#validating = false;
   }
 
-  async #runValidator(): Promise<boolean> {
+  #clearValidatorError(): void {
+    const validatorControl = this.#validatorControl();
+    if (this.#validatorApplied && validatorControl) {
+      validatorControl.setCustomValidity("");
+      this.#validatorApplied = false;
+    }
+    this.#validationFailed = false;
+  }
+
+  async #runValidator(trigger: FieldValidationTrigger): Promise<boolean> {
     const control = this.#control;
     const group = this.#group;
 
     if ((!control && !group) || !this.#validator) {
+      this.#validating = false;
+      return true;
+    }
+
+    if (
+      (control && !willValidateControl(control)) ||
+      (group && !isGroupValidatable(group))
+    ) {
+      this.#clearValidatorError();
       this.#validating = false;
       return true;
     }
@@ -736,9 +753,9 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
       ? getGroupValue(group)
       : getControlValue(control as FieldControlElement);
     // Group fields pass the first member as the control argument when present.
-    const validatorControl = control ?? (group && getGroupControl(group));
+    const validatorControl = this.#validatorControl();
 
-    if (!validatorControl || !isFieldControl(validatorControl)) {
+    if (!validatorControl) {
       this.#validating = false;
       return true;
     }
@@ -753,7 +770,7 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
       const result = this.#validator(
         value,
         validatorControl,
-        getValidatorContext(validatorControl, controller.signal),
+        getValidatorContext(validatorControl, controller.signal, trigger),
       );
       const isPromise =
         result !== null &&
@@ -763,7 +780,7 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
 
       if (isPromise) {
         this.#validating = true;
-        this.#applyState();
+        this.#applyState(trigger);
       }
 
       const message = isPromise
@@ -777,6 +794,14 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
         (group && group !== this.#group)
       ) {
         return false;
+      }
+
+      if (
+        (control && !willValidateControl(control)) ||
+        (group && !isGroupValidatable(group))
+      ) {
+        this.#clearValidatorError();
+        return true;
       }
 
       validatorControl.setCustomValidity(message ?? "");
@@ -809,7 +834,7 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
     }
   }
 
-  #scheduleValidation(): void {
+  #scheduleValidation(trigger: FieldValidationTrigger): void {
     this.#clearDebounce();
 
     const debounceTime = this.validationDebounceTime;
@@ -817,28 +842,38 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
     if (debounceTime > 0 && this.validationMode === "onChange") {
       this.#debounceTimer = setTimeout(() => {
         this.#debounceTimer = undefined;
-        void this.#runValidator().then(() => this.#applyState());
+        void this.#runValidator(trigger).then(() => this.#applyState(trigger));
       }, debounceTime);
       return;
     }
 
-    void this.#runValidator().then(() => this.#applyState());
+    void this.#runValidator(trigger).then(() => this.#applyState(trigger));
   }
 
   #getState(parts: FieldParts): FieldState {
     const { control, group } = parts;
-    const disabled = Boolean(group?.disabled ?? control?.disabled);
-    const groupInvalid = group !== undefined && this.#validated && !group.valid;
+    const disabled = Boolean(
+      group
+        ? group.disabled || isInDisabledFieldset(group)
+        : control
+          ? control.disabled || isInDisabledFieldset(control)
+          : false,
+    );
+    const controlValidatable =
+      control !== undefined && willValidateControl(control);
+    const groupValidatable = group !== undefined && isGroupValidatable(group);
+    const canValidate = group ? groupValidatable : controlValidatable;
+    const groupInvalid = groupValidatable && this.#validated && !group.valid;
     const invalid =
       this.#invalidOverride ||
       this.#originalAriaInvalid === "true" ||
-      this.#originalGroupAriaInvalid === "true" ||
-      this.#validationFailed ||
-      groupInvalid ||
-      (this.#validated &&
-        !this.#validating &&
-        control !== undefined &&
-        !control.validity.valid);
+      (canValidate &&
+        (this.#validationFailed ||
+          groupInvalid ||
+          (this.#validated &&
+            !this.#validating &&
+            controlValidatable &&
+            !control.validity.valid)));
 
     return {
       disabled,
@@ -855,7 +890,7 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
       focused: group || control ? this.#focused : false,
       invalid,
       touched: this.#touched,
-      valid: this.#validated && !this.#validating && !invalid,
+      valid: canValidate && this.#validated && !this.#validating && !invalid,
       validating: this.#validating,
     };
   }
@@ -895,18 +930,11 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
     );
   }
 
-  #applyState(): void {
+  #applyState(trigger?: FieldValidationTrigger): void {
     const parts = this.#getParts();
     const { control, group, labels, descriptions, errors } = parts;
 
-    if (group !== this.#group) {
-      this.#setGroup(group);
-      this.#prepareRelationships(parts);
-      this.#bindForm();
-    }
-
-    if (control !== this.#control) {
-      this.#setControl(group ? undefined : control);
+    if (this.#syncTarget(control, group)) {
       this.#prepareRelationships(parts);
       this.#bindForm();
     }
@@ -921,38 +949,18 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
       ...(group ? [group] : []),
     ];
 
-    setStateAttribute(stateElements, "data-disabled", state.disabled);
-    setStateAttribute(stateElements, "data-dirty", state.dirty);
-    setStateAttribute(stateElements, "data-filled", state.filled);
-    setStateAttribute(stateElements, "data-focused", state.focused);
-    setStateAttribute(stateElements, "data-invalid", state.invalid);
-    setStateAttribute(stateElements, "data-touched", state.touched);
-    setStateAttribute(stateElements, "data-valid", state.valid);
-    setStateAttribute(stateElements, "data-validating", state.validating);
-
-    if (control) {
-      const ariaInvalid = state.invalid ? "true" : this.#originalAriaInvalid;
-      if (control.getAttribute("aria-invalid") !== ariaInvalid) {
-        this.#managedAriaInvalid = ariaInvalid;
-        if (ariaInvalid === null) {
-          control.removeAttribute("aria-invalid");
-        } else {
-          control.setAttribute("aria-invalid", ariaInvalid);
-        }
-      }
+    for (const [key, value] of Object.entries(state) as Array<
+      [keyof FieldState, boolean]
+    >) {
+      setStateAttribute(stateElements, `data-${key}`, value);
     }
 
-    if (group) {
-      const ariaInvalid = state.invalid
-        ? "true"
-        : this.#originalGroupAriaInvalid;
-      if (group.getAttribute("aria-invalid") !== ariaInvalid) {
-        this.#managedGroupAriaInvalid = ariaInvalid;
-        if (ariaInvalid === null) {
-          group.removeAttribute("aria-invalid");
-        } else {
-          group.setAttribute("aria-invalid", ariaInvalid);
-        }
+    const target = group ?? control;
+    if (target) {
+      const ariaInvalid = state.invalid ? "true" : this.#originalAriaInvalid;
+      if (target.getAttribute("aria-invalid") !== ariaInvalid) {
+        this.#managedAriaInvalid = ariaInvalid;
+        setOrRemoveAttribute(target, "aria-invalid", ariaInvalid);
       }
     }
 
@@ -963,13 +971,28 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
         error.setAttribute("role", "alert");
       }
 
-      error.hidden = !this.#errorMatches(
-        error,
+      let autoMessage = this.#autoMessageErrors.get(error);
+      if (autoMessage === undefined) {
+        autoMessage =
+          error.children.length === 0 &&
+          (error.textContent?.trim() ?? "") === "";
+        this.#autoMessageErrors.set(error, autoMessage);
+      }
+
+      const validControl =
         validityControl && isFieldControl(validityControl)
           ? validityControl
-          : undefined,
-        state,
-      );
+          : undefined;
+      error.hidden = !this.#errorMatches(error, validControl, state);
+
+      if (autoMessage) {
+        const message = error.hidden
+          ? ""
+          : (validControl?.validationMessage ?? "");
+        if (error.textContent !== message) {
+          error.textContent = message;
+        }
+      }
     });
 
     this.#syncDescribedBy(parts);
@@ -979,11 +1002,15 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
       !statesEqual(this.#previousState, state) &&
       this.isConnected
     ) {
+      const detail =
+        trigger !== undefined
+          ? { state: { ...state }, trigger }
+          : { state: { ...state } };
       this.dispatchEvent(
         new CustomEvent("ormo:field-state-change", {
           bubbles: true,
           composed: true,
-          detail: { state: { ...state } },
+          detail,
         }),
       );
     }
@@ -1007,43 +1034,31 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
     );
   }
 
-  #handleInput = (event: Event): void => {
-    if (!this.#isControlEvent(event)) {
-      return;
+  #handleValueChange(): void {
+    const canValidate = this.#canValidate();
+    if (!this.#validator && this.#validatorApplied) {
+      this.#clearValidatorError();
     }
-
-    if (this.validationMode === "onChange") {
+    if (canValidate && this.validationMode === "onChange") {
       this.#validated = true;
     }
-
-    if (this.#validated) {
-      this.#scheduleValidation();
+    if (canValidate && this.#validated) {
+      this.#scheduleValidation("change");
     }
+    this.#applyState(canValidate && this.#validated ? "change" : undefined);
+  }
 
-    this.#applyState();
+  #handleInput = (event: Event): void => {
+    if (this.#isControlEvent(event)) {
+      this.#handleValueChange();
+    }
   };
 
   #handleGroupChange = (event: Event): void => {
-    if (!this.#group || !this.#isGroupEvent(event)) {
+    if (!this.#group || !this.#isGroupEvent(event) || event.type === "change") {
       return;
     }
-
-    // Group primitives emit one authoritative value-change event after they
-    // have reconciled their state. Ignore the native member change that
-    // continues bubbling through Field.
-    if (event.type === "change") {
-      return;
-    }
-
-    if (this.validationMode === "onChange") {
-      this.#validated = true;
-    }
-
-    if (this.#validated) {
-      this.#scheduleValidation();
-    }
-
-    this.#applyState();
+    this.#handleValueChange();
   };
 
   #handleFocusIn = (event: FocusEvent): void => {
@@ -1054,43 +1069,43 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
   };
 
   #handleFocusOut = (event: FocusEvent): void => {
-    const related = event.relatedTarget;
-    const stayingInGroup =
-      this.#group && related instanceof Node && this.#group.contains(related);
-
-    if (this.#isControlEvent(event)) {
-      this.#focused = false;
-      this.#touched = true;
-
-      if (this.validationMode === "onBlur") {
-        this.#validated = true;
-        this.#clearDebounce();
-        void this.#runValidator().then(() => this.#applyState());
+    if (!this.#isControlEvent(event)) {
+      const related = event.relatedTarget;
+      if (
+        !this.#isGroupEvent(event) ||
+        (this.#group &&
+          related instanceof Node &&
+          this.#group.contains(related))
+      ) {
+        return;
       }
-
-      this.#applyState();
-      return;
-    }
-
-    if (!this.#isGroupEvent(event) || stayingInGroup) {
-      return;
     }
 
     this.#focused = false;
     this.#touched = true;
+    const shouldValidate =
+      this.validationMode === "onBlur" && this.#canValidate();
 
-    if (this.validationMode === "onBlur") {
+    if (shouldValidate) {
       this.#validated = true;
       this.#clearDebounce();
-      void this.#runValidator().then(() => this.#applyState());
+      void this.#runValidator("blur").then(() => this.#applyState("blur"));
     }
 
-    this.#applyState();
+    this.#applyState(shouldValidate ? "blur" : undefined);
   };
 
   #handleInvalid = (event: Event): void => {
-    if (!this.#isControlEvent(event) && !this.#isGroupEvent(event)) {
+    if (
+      (!this.#isControlEvent(event) && !this.#isGroupEvent(event)) ||
+      !this.#canValidate()
+    ) {
       return;
+    }
+
+    const suppressBubble = this.validationBubble === "none";
+    if (suppressBubble) {
+      event.preventDefault();
     }
 
     this.#touched = true;
@@ -1102,12 +1117,16 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
       isFieldControl(event.target) &&
       isInternallyCheckedControl(event.target)
     ) {
-      this.#applyState();
+      this.#applyState(this.#activeValidationTrigger);
       return;
     }
 
-    void this.#runValidator().then(() => this.#applyState());
-    this.#applyState();
+    if (suppressBubble && this.#boundForm) {
+      scheduleInvalidFocus(this.#boundForm);
+    }
+
+    void this.#runValidator("submit").then(() => this.#applyState("submit"));
+    this.#applyState("submit");
   };
 
   #handleReset = (): void => {
@@ -1120,13 +1139,7 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
       }
 
       this.#cancelValidation();
-      this.#validationFailed = false;
-
-      const validatorControl = control ?? (group && getGroupControl(group));
-      if (this.#validatorApplied && validatorControl) {
-        validatorControl.setCustomValidity("");
-        this.#validatorApplied = false;
-      }
+      this.#clearValidatorError();
 
       this.#initialValue = group
         ? getGroupValue(group)
@@ -1141,49 +1154,23 @@ export class OrmoField extends HTMLElement implements OrmoFieldElement {
   };
 
   #handleMutations = (records: MutationRecord[]): void => {
+    const target = this.#group ?? this.#control;
     if (
-      this.#control &&
+      target &&
       records.some(
         (record) =>
-          record.target === this.#control &&
-          record.attributeName === "aria-invalid",
+          record.target === target && record.attributeName === "aria-invalid",
       )
     ) {
-      const value = this.#control.getAttribute("aria-invalid");
+      const value = target.getAttribute("aria-invalid");
       if (value !== this.#managedAriaInvalid) {
         this.#originalAriaInvalid = value;
       }
       this.#managedAriaInvalid = undefined;
     }
 
-    if (
-      this.#group &&
-      records.some(
-        (record) =>
-          record.target === this.#group &&
-          record.attributeName === "aria-invalid",
-      )
-    ) {
-      const value = this.#group.getAttribute("aria-invalid");
-      if (value !== this.#managedGroupAriaInvalid) {
-        this.#originalGroupAriaInvalid = value;
-      }
-      this.#managedGroupAriaInvalid = undefined;
-    }
-
     const parts = this.#getParts();
-    const controlChanged = parts.control !== this.#control;
-    const groupChanged = parts.group !== this.#group;
-
-    if (groupChanged) {
-      this.#setGroup(parts.group);
-    }
-
-    if (controlChanged) {
-      this.#setControl(parts.group ? undefined : parts.control);
-    }
-
-    if (controlChanged || groupChanged) {
+    if (this.#syncTarget(parts.control, parts.group)) {
       this.#bindForm();
     }
 

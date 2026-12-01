@@ -13,6 +13,7 @@ export interface MultiSelectSsrContext {
   native: boolean;
   rootId: string;
   defaultValue: string[];
+  readOnly?: boolean;
   items: MultiSelectSsrItem[];
   placeholder?: string;
   groupCount: number;

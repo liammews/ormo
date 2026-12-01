@@ -127,6 +127,101 @@ test("exposes the intentional error demo to assistive tech", async ({
   await expect(demo.getByRole("alert")).toBeVisible();
 });
 
+test("skips fields barred from validation inside a disabled fieldset", async ({
+  page,
+}) => {
+  const form = page.locator("[data-field-disabled-fieldset-demo]");
+  const fieldset = form.locator("[data-barred-fieldset]");
+  const barredField = form.locator("#barred-field");
+  const activeField = form.locator("#active-field");
+  const projectInput = form.getByRole("textbox", { name: "Project name" });
+  const submitButton = form.getByRole("button", { name: "Submit barred form" });
+
+  await barredField.evaluate(
+    (
+      element: HTMLElement & {
+        validator: () => string;
+      },
+    ) => {
+      element.validator = () => {
+        element.dataset.validatorRan = "true";
+        return "Custom error on barred control";
+      };
+    },
+  );
+  await form.evaluate((element) => {
+    const formElement = element as HTMLFormElement;
+    formElement.addEventListener("submit", (event) => {
+      event.preventDefault();
+      formElement.dataset.submittedProject = String(
+        new FormData(formElement).get("project"),
+      );
+    });
+  });
+
+  await expect(barredField).toHaveAttribute("data-disabled", "");
+
+  // Empty active field should block submit and receive focus; barred field is skipped.
+  await submitButton.click();
+  await expect(activeField).toHaveAttribute("data-invalid", "");
+  await expect(projectInput).toBeFocused();
+  await expect(barredField).not.toHaveAttribute("data-invalid");
+  await expect(barredField).not.toHaveAttribute("data-validator-ran");
+
+  // Once active field is valid, form submits even with empty required barred field.
+  await projectInput.fill("Ormo");
+  await submitButton.click();
+  await expect(form).toHaveAttribute("data-submitted-project", "Ormo");
+  await expect(barredField).not.toHaveAttribute("data-validator-ran");
+
+  // Re-enabling the fieldset restores validation on the next submit.
+  await fieldset.evaluate((element: HTMLFieldSetElement) => {
+    element.disabled = false;
+  });
+  await expect(barredField).not.toHaveAttribute("data-disabled");
+  await submitButton.click();
+  await expect(barredField).toHaveAttribute("data-invalid", "");
+  await expect(barredField).toHaveAttribute("data-validator-ran", "true");
+});
+
+test("relinks Field.Label to a native control id and suppresses browser bubbles when validationBubble is none", async ({
+  page,
+}) => {
+  const form = page.locator("[data-field-custom-bubble-demo]");
+  const summaryLabel = form.locator("label", { hasText: "Summary" });
+  const summaryField = form.locator("#summary-field");
+  const summaryTextarea = form.locator("#custom-summary");
+  const websiteField = form.locator("#website-field");
+  const websiteInput = form.getByRole("textbox", { name: "Website" });
+  const submitButton = form.getByRole("button", {
+    name: "Submit custom bubble form",
+  });
+
+  // Label relinked from server-generated summary-field-control to custom-summary.
+  await expect(summaryLabel).toHaveAttribute("for", "custom-summary");
+  await summaryLabel.click();
+  await expect(summaryTextarea).toBeFocused();
+
+  await summaryTextarea.evaluate((element) => {
+    element.addEventListener("invalid", (event) => {
+      element.closest("form")!.dataset.invalidPrevented = String(
+        event.defaultPrevented,
+      );
+    });
+  });
+
+  await submitButton.click();
+  await expect(summaryField).toHaveAttribute("data-invalid", "");
+  await expect(websiteField).toHaveAttribute("data-invalid", "");
+  await expect(summaryField.getByRole("alert")).toBeVisible();
+  await expect(summaryTextarea).toBeFocused();
+  await expect(form).toHaveAttribute("data-invalid-prevented", "true");
+
+  await summaryTextarea.fill("Short summary");
+  await submitButton.click();
+  await expect(websiteInput).toBeFocused();
+});
+
 test("has no automatically detectable accessibility violations", async ({
   page,
 }) => {

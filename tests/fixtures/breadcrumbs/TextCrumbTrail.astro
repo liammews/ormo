@@ -1,0 +1,25 @@
+---
+import * as Breadcrumbs from "../../../src/components/breadcrumbs/index";
+
+interface Props {
+  microdata?: boolean;
+}
+
+const { microdata = false } = Astro.props;
+---
+
+<Breadcrumbs.Root microdata={microdata}>
+  <Breadcrumbs.List>
+    <Breadcrumbs.Item>
+      <Breadcrumbs.Link href="/books">Books</Breadcrumbs.Link>
+    </Breadcrumbs.Item>
+    <Breadcrumbs.Separator>/</Breadcrumbs.Separator>
+    <Breadcrumbs.Item>
+      <Breadcrumbs.Text>Archive</Breadcrumbs.Text>
+    </Breadcrumbs.Item>
+    <Breadcrumbs.Separator>/</Breadcrumbs.Separator>
+    <Breadcrumbs.Item>
+      <Breadcrumbs.Page>2026</Breadcrumbs.Page>
+    </Breadcrumbs.Item>
+  </Breadcrumbs.List>
+</Breadcrumbs.Root>

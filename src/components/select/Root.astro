@@ -14,12 +14,14 @@ const {
   form,
   defaultValue = "",
   disabled = false,
+  readOnly = false,
   required = false,
   autocomplete,
   positioning = "css-anchor",
   ...attributes
 } = Astro.props as SelectRootProps & {
   positioning?: "css-anchor" | "floating";
+  readOnly?: boolean;
 };
 
 const rootId = native ? id : (id ?? createSelectRootId());
@@ -27,6 +29,7 @@ const context = {
   native,
   rootId: rootId ?? createSelectRootId(),
   defaultValue,
+  readOnly,
   items: [],
   groupCount: 0,
 } as Parameters<typeof renderWithSelectContext>[0];
@@ -86,6 +89,7 @@ const hasEmptyItem = context.items.some((item) => item.value === "");
       data-ormo-select-root
       data-default-value={defaultValue}
       data-disabled={disabled ? "" : undefined}
+      data-readonly={readOnly ? "" : undefined}
       data-required={required ? "" : undefined}
       data-positioning={positioning === "floating" ? "floating" : undefined}
       data-state="closed"

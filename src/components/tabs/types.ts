@@ -17,9 +17,16 @@ export interface TabsRootProps extends HTMLAttributes<"div"> {
    */
   loopFocus?: boolean;
   disabled?: boolean;
+  /**
+   * Uses `hidden="until-found"` on inactive panels so Find in page (`beforematch`)
+   * can reveal matching content inside closed panels.
+   */
+  hiddenUntilFound?: boolean;
 }
 
 export type TabsListProps = HTMLAttributes<"div">;
+
+export type TabsIndicatorProps = HTMLAttributes<"span">;
 
 export interface TabsTabProps extends Omit<HTMLAttributes<"button">, "value"> {
   value: string;
@@ -42,6 +49,7 @@ export interface OrmoTabsElement extends HTMLElement {
   activateOnFocus: boolean;
   loopFocus: boolean;
   disabled: boolean;
+  hiddenUntilFound: boolean;
   addEventListener(
     type: "ormo:value-change",
     listener:

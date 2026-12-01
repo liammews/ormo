@@ -28,7 +28,7 @@ describe("behaviour CSS", () => {
       },
     } as const;
 
-    for (const primitive of ["select", "popover", "tooltip"]) {
+    for (const primitive of ["select", "multi-select", "popover", "tooltip"]) {
       const css = readFileSync(resolve(`src/runtime/${primitive}.css`), "utf8");
 
       for (const direction of ["ltr", "rtl"]) {
@@ -53,7 +53,9 @@ describe("behaviour CSS", () => {
     for (const primitive of [
       "autocomplete",
       "combobox",
+      "drawer",
       "dropdown-menu",
+      "multi-select",
       "navigation-menu",
       "popover",
       "preview-card",

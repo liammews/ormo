@@ -67,6 +67,7 @@ describe("Input public types", () => {
   it("supports text-entry input types and excludes specialized controls", () => {
     expectTypeOf<InputProps["type"]>().toEqualTypeOf<InputType | undefined>();
     expectTypeOf<Extract<InputType, "email">>().toEqualTypeOf<"email">();
+    expectTypeOf<Extract<InputType, "file">>().toEqualTypeOf<"file">();
     expectTypeOf<Extract<InputType, "checkbox">>().toEqualTypeOf<never>();
     expectTypeOf<Extract<InputType, "radio">>().toEqualTypeOf<never>();
     expectTypeOf<Extract<InputType, "submit">>().toEqualTypeOf<never>();

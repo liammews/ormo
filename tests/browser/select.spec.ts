@@ -222,6 +222,36 @@ test("native mode remains an unenhanced operating-system select", async ({
   await expect(select).toHaveValue("gb");
 });
 
+test("blocks user changes while remaining focusable and submittable when readOnly", async ({
+  page,
+}) => {
+  const demo = page.locator('[data-select-demo="readonly"]');
+  const root = demo.locator("ormo-select");
+  const trigger = demo.getByRole("combobox", { name: "Locked country" });
+  const listbox = demo.getByRole("listbox");
+  const clear = demo.getByRole("button", { name: "Clear locked country" });
+
+  await expect(root).toHaveAttribute("data-readonly", "");
+  await expect(trigger).toHaveAttribute("aria-readonly", "true");
+  await expect(trigger).toBeEnabled();
+  await expect(clear).toBeDisabled();
+
+  await trigger.focus();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(listbox).toBeHidden();
+  await trigger.press("ArrowDown");
+  await expect(listbox).toBeHidden();
+
+  await demo.getByRole("button", { name: "Submit locked country" }).click();
+  await expect(demo.locator("output")).toHaveText("fr");
+
+  await expectNoAxeViolations(page, {
+    include: '[data-select-demo="readonly"]',
+    label: "readonly select",
+  });
+});
+
 test("has no accessibility violations when closed or open", async ({
   page,
 }) => {

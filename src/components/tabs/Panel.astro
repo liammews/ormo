@@ -28,7 +28,7 @@ const part = tabs
   data-state={selected ? "active" : "inactive"}
   data-orientation={orientation}
   tabindex={selected ? 0 : undefined}
-  hidden={selected ? undefined : true}
+  hidden={selected ? undefined : tabs?.hiddenUntilFound ? "until-found" : true}
   aria-labelledby={part?.tabId}
 >
   <slot />

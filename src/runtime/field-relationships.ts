@@ -1,3 +1,5 @@
+import { ensureUniqueId } from "./unique-id";
+
 let generatedId = 0;
 
 export function getRelationshipTokens(value: string | null): string[] {
@@ -16,25 +18,37 @@ export function prepareFieldRelationshipIds(options: {
   const { root, control, group, labels, descriptions, errors, managedLabels } =
     options;
   if (!control && !group) return;
-  if (!root.id) {
-    generatedId += 1;
-    root.id = `ormo-field-${generatedId}`;
-  }
-  if (control) control.id ||= `${root.id}-control`;
-  if (group) group.id ||= `${root.id}-group`;
+  const previousControlId = control?.id;
+  ensureUniqueId(root, `ormo-field-${++generatedId}`);
+  if (control) ensureUniqueId(control, `${root.id}-control`);
+  if (group) ensureUniqueId(group, `${root.id}-group`);
 
+  const generatedControlId = `${root.id}-control`;
   labels.forEach((label, index) => {
-    label.id ||= `${root.id}-label-${index + 1}`;
-    if (control && (!label.htmlFor || managedLabels.has(label))) {
+    ensureUniqueId(label, `${root.id}-label-${index + 1}`);
+    const wasClonedFor =
+      Boolean(
+        previousControlId && control && control.id !== previousControlId,
+      ) && label.htmlFor === previousControlId;
+    const hasGeneratedFor =
+      wasClonedFor ||
+      label.hasAttribute("data-ormo-field-generated-for") ||
+      (label.htmlFor === generatedControlId &&
+        !root.ownerDocument.getElementById(generatedControlId));
+    if (
+      control &&
+      (!label.htmlFor || managedLabels.has(label) || hasGeneratedFor)
+    ) {
       if (label.htmlFor !== control.id) label.htmlFor = control.id;
+      label.removeAttribute("data-ormo-field-generated-for");
       managedLabels.add(label);
     }
   });
   descriptions.forEach((element, index) => {
-    element.id ||= `${root.id}-description-${index + 1}`;
+    ensureUniqueId(element, `${root.id}-description-${index + 1}`);
   });
   errors.forEach((element, index) => {
-    element.id ||= `${root.id}-error-${index + 1}`;
+    ensureUniqueId(element, `${root.id}-error-${index + 1}`);
   });
 }
 

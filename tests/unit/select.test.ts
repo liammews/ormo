@@ -362,4 +362,41 @@ describe("Select", () => {
     button.click();
     expect(root.open).toBe(false);
   });
+
+  it("blocks user interaction while staying focusable and submittable when readOnly", () => {
+    const root = createSelect();
+    root.value = "fr";
+    const button = trigger(root);
+    const nativeControl = root.querySelector<HTMLSelectElement>(
+      "[data-ormo-select-control]",
+    )!;
+    const clear = root.querySelector<HTMLButtonElement>(
+      "[data-ormo-select-clear]",
+    )!;
+
+    root.readOnly = true;
+    expect(root.hasAttribute("data-readonly")).toBe(true);
+    expect(button.getAttribute("aria-readonly")).toBe("true");
+    expect(button.hasAttribute("data-readonly")).toBe(true);
+    expect(button.disabled).toBe(false);
+    expect(nativeControl.disabled).toBe(false);
+    expect(clear.disabled).toBe(true);
+
+    button.click();
+    expect(root.open).toBe(false);
+    button.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+    );
+    expect(root.open).toBe(false);
+    clear.click();
+    expect(root.value).toBe("fr");
+
+    root.value = "gb";
+    expect(root.value).toBe("gb");
+
+    root.readOnly = false;
+    expect(button.hasAttribute("aria-readonly")).toBe(false);
+    button.click();
+    expect(root.open).toBe(true);
+  });
 });

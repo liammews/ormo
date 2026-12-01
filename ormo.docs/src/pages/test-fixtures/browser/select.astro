@@ -1,4 +1,5 @@
 ---
+import * as Select from "@ormo/primitives/select";
 import SelectDemo from "../../../components/demos/Select/SelectDemo.astro";
 import SelectFormDemo from "../../../components/demos/Select/SelectFormDemo.astro";
 import SelectNativeDemo from "../../../components/demos/Select/SelectNativeDemo.astro";
@@ -9,4 +10,39 @@ import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
   <div data-select-demo="default"><SelectDemo /></div>
   <div data-select-demo="form"><SelectFormDemo /></div>
   <div data-select-demo="native"><SelectNativeDemo /></div>
+  <form data-select-demo="readonly">
+    <label for="readonly-country-control">Locked country</label>
+    <Select.Root
+      id="readonly-country"
+      name="lockedCountry"
+      defaultValue="fr"
+      readOnly
+    >
+      <Select.Trigger>
+        <Select.Value placeholder="Choose a country" />
+      </Select.Trigger>
+      <Select.Clear>Clear locked country</Select.Clear>
+      <Select.Content>
+        <Select.Item value="fr">France</Select.Item>
+        <Select.Item value="gb">United Kingdom</Select.Item>
+      </Select.Content>
+    </Select.Root>
+    <button type="submit">Submit locked country</button>
+    <output aria-label="Submitted locked country"></output>
+  </form>
 </BrowserFixtureLayout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>(
+    '[data-select-demo="readonly"]',
+  );
+  form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const output = form.querySelector("output");
+    if (output) {
+      output.textContent = String(
+        new FormData(form).get("lockedCountry") ?? "",
+      );
+    }
+  });
+</script>

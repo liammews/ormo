@@ -99,6 +99,56 @@ test("reflects defaultValue selection in server HTML", async ({ page }) => {
   await expect(projectsPanel).toHaveAttribute("data-state", "inactive");
 });
 
+test("tracks Indicator geometry, overflow markers, hiddenUntilFound, and invalid panel reveal", async ({
+  page,
+}) => {
+  const demo = page.locator('[data-tabs-demo="enhanced"]');
+  const list = demo.getByRole("tablist", { name: "Enhanced sections" });
+  const firstTab = demo.getByRole("tab", { name: "First section" });
+  const secondTab = demo.getByRole("tab", { name: "Second section" });
+  const thirdTab = demo.getByRole("tab", { name: "Third section" });
+  const indicator = demo.locator("[data-test-indicator]");
+  const thirdPanel = demo.locator('[data-ormo-tabs-panel][data-value="third"]');
+
+  await expect(firstTab).toHaveAttribute("data-active", "");
+  await expect(indicator).toHaveAttribute("data-ready", "");
+  const initialLeft = await indicator.evaluate((el) =>
+    Number.parseFloat(
+      (el as HTMLElement).style.getPropertyValue("--ormo-tabs-indicator-left"),
+    ),
+  );
+  const initialWidth = await indicator.evaluate((el) =>
+    Number.parseFloat(
+      (el as HTMLElement).style.getPropertyValue("--ormo-tabs-indicator-width"),
+    ),
+  );
+  expect(initialWidth).toBeGreaterThan(0);
+
+  // Horizontal overflow markers appear on a narrow scrollable tablist.
+  await expect(list).toHaveAttribute("data-overflow-end", "");
+
+  // Inactive panels use hidden="until-found" and reveal on beforematch.
+  await expect(thirdPanel).toHaveAttribute("hidden", "until-found");
+  await thirdPanel.evaluate((el) => {
+    el.dispatchEvent(new Event("beforematch", { bubbles: true }));
+  });
+  await expect(thirdTab).toHaveAttribute("aria-selected", "true");
+  await expect(thirdTab).toHaveAttribute("data-active", "");
+  await expect(thirdPanel).toBeVisible();
+
+  const movedLeft = await indicator.evaluate((el) =>
+    Number.parseFloat(
+      (el as HTMLElement).style.getPropertyValue("--ormo-tabs-indicator-left"),
+    ),
+  );
+  expect(movedLeft).toBeGreaterThan(initialLeft);
+
+  // Submitting an invalid form control inside an inactive panel reveals its panel.
+  await demo.getByRole("button", { name: "Validate tabs form" }).click();
+  await expect(secondTab).toHaveAttribute("aria-selected", "true");
+  await expect(demo.locator("#hidden-tab-email")).toBeVisible();
+});
+
 test("has no automatically detectable accessibility violations", async ({
   page,
 }) => {
@@ -108,6 +158,7 @@ test("has no automatically detectable accessibility violations", async ({
     "activate-on-focus",
     "disabled",
     "controlled",
+    "enhanced",
   ]) {
     await expectNoAxeViolations(page, {
       include: `[data-tabs-demo="${demo}"]`,

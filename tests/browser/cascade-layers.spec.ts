@@ -42,6 +42,9 @@ const primitives: Record<string, Opener> = {
   select: async (demo) => {
     await demo.getByRole("combobox", { name: "Country" }).click();
   },
+  "multi-select": async (demo) => {
+    await demo.getByRole("button", { name: "Topics" }).click();
+  },
   "dropdown-menu": async (demo) => {
     await demo.getByRole("button", { name: "Actions" }).click();
   },
@@ -116,5 +119,35 @@ for (const order of ["before", "after"] as const) {
         expect(gap).toBeCloseTo(sideOffset, 0);
       });
     }
+
+    test("drawer content takes layered presentation and keeps edge placement", async ({
+      page,
+    }) => {
+      const demo = page.locator('[data-cascade-demo="drawer"]');
+      const content = demo.locator(".layered-surface");
+
+      await demo.getByRole("button", { name: "Open drawer" }).click();
+      await expect(content).toBeVisible();
+
+      // Presentation: the layered consumer rule wins.
+      await expect(content).toHaveCSS("background-color", "rgb(255, 0, 0)");
+      await expect(content).toHaveCSS("color", "rgb(0, 0, 255)");
+      await expect(content).toHaveCSS("padding-left", "8px");
+      await expect(content).toHaveCSS("border-left-width", "2px");
+      await expect(content).toHaveCSS("border-left-color", "rgb(0, 128, 0)");
+      await expect(content).toHaveCSS("overflow", "hidden");
+      await expect(content).toHaveCSS("margin-left", "3px");
+
+      // Behaviour: fixed edge placement still wins over the layers.
+      await expect(content).toHaveCSS("position", "fixed");
+      await expect(content).toHaveCSS("right", "0px");
+      await expect(content).toHaveCSS("top", "0px");
+      await expect(content).toHaveCSS("bottom", "0px");
+
+      const left = await content.evaluate(
+        (element) => element.getBoundingClientRect().left,
+      );
+      expect(left).toBeGreaterThan(0);
+    });
   });
 }

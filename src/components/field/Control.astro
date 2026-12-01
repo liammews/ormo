@@ -1,10 +1,71 @@
 ---
+import { getFieldSsrContext } from "../../internal/field-ssr-context";
 import Input from "../input/Input.astro";
-import type { FieldControlProps } from "./types";
+import type {
+  FieldControlInputProps,
+  FieldControlProps,
+  FieldControlTextareaProps,
+} from "./types";
 
 type Props = FieldControlProps;
 
-const attributes: Props = Astro.props;
+const { as = "input", ...attributes }: Props = Astro.props;
+const isTextarea = as === "textarea";
+const field = isTextarea ? getFieldSsrContext() : undefined;
+
+const textareaProps = isTextarea
+  ? (() => {
+      const {
+        id,
+        "aria-invalid": ariaInvalid,
+        "data-ormo-field-control": _fieldControl,
+        "data-ormo-field-inherited-invalid": _inheritedInvalid,
+        "data-invalid": authoredDataInvalid,
+        ...rest
+      } = attributes as Omit<FieldControlTextareaProps, "as"> & {
+        "data-ormo-field-control"?: string;
+        "data-ormo-field-inherited-invalid"?: string;
+        "data-invalid"?: string;
+      };
+      void [_fieldControl, _inheritedInvalid];
+      const controlId = id ?? field?.controlId;
+      if (field && id) {
+        field.controlId = id;
+      }
+      const resolvedAriaInvalid =
+        ariaInvalid ?? (field?.invalid ? "true" : undefined);
+      const resolvedDataInvalid = field
+        ? field.invalid
+          ? ""
+          : undefined
+        : authoredDataInvalid;
+      return {
+        attributes: rest,
+        controlId,
+        resolvedAriaInvalid,
+        resolvedDataInvalid,
+      };
+    })()
+  : undefined;
+
+const inputProps = !isTextarea
+  ? (attributes as Omit<FieldControlInputProps, "as">)
+  : undefined;
 ---
 
-<Input {...attributes} data-ormo-field-control />
+{
+  textareaProps ? (
+    <textarea
+      {...textareaProps.attributes}
+      id={textareaProps.controlId}
+      aria-invalid={textareaProps.resolvedAriaInvalid}
+      data-ormo-field-control
+      data-ormo-field-inherited-invalid={field?.invalid ? "" : undefined}
+      data-invalid={textareaProps.resolvedDataInvalid}
+    >
+      <slot />
+    </textarea>
+  ) : (
+    <Input {...inputProps} data-ormo-field-control />
+  )
+}

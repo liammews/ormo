@@ -1,7 +1,16 @@
-[data-ormo-drawer-portal] {
+/* Behaviour-critical positioning and top-layer rules only (GD-022).
+   These rules are unlayered. Unlayered rules beat every cascade-layered rule,
+   for example Tailwind utilities, whatever the specificity. Keep them to
+   top-layer host sizing, edge placement, closed hiding and non-modal pointer
+   passthrough. :where() keeps specificity at zero, so any unlayered consumer
+   selector can still override. Do not add presentational resets to Content or
+   Backdrop. */
+
+:where([data-ormo-drawer-portal]) {
   display: contents;
 }
-[data-ormo-drawer-positioner] {
+
+:where([data-ormo-drawer-positioner]) {
   border: 0;
   height: 100%;
   inset: 0;
@@ -12,37 +21,52 @@
   position: fixed;
   width: 100%;
 }
-[data-ormo-drawer-positioner]:not([open]) {
+
+:where([data-ormo-drawer-positioner]:not([open]):not([data-ending-style])) {
   display: none;
 }
-[data-ormo-drawer-positioner]::backdrop {
+
+:where([data-ormo-drawer-positioner])::backdrop {
   background: transparent;
 }
-[data-ormo-drawer-backdrop] {
+
+:where([data-ormo-drawer-backdrop]) {
   inset: 0;
   position: fixed;
 }
-[data-ormo-drawer-content] {
+
+:where([data-ormo-drawer-content]) {
   position: fixed;
 }
-[data-side="top"] [data-ormo-drawer-content] {
+
+:where([data-side="top"] [data-ormo-drawer-content]) {
   inset: 0 0 auto;
 }
-[data-side="right"] [data-ormo-drawer-content] {
+
+:where([data-side="right"] [data-ormo-drawer-content]) {
   inset: 0 0 0 auto;
 }
-[data-side="bottom"] [data-ormo-drawer-content] {
+
+:where([data-side="bottom"] [data-ormo-drawer-content]) {
   inset: auto 0 0;
 }
-[data-side="left"] [data-ormo-drawer-content] {
+
+:where([data-side="left"] [data-ormo-drawer-content]) {
   inset: 0 auto 0 0;
 }
-[data-ormo-drawer-positioner][data-non-modal] {
+
+:where([data-ormo-drawer-positioner][data-non-modal]) {
   pointer-events: none;
 }
-[data-ormo-drawer-positioner][data-non-modal] [data-ormo-drawer-content] {
+
+:where(
+  [data-ormo-drawer-positioner][data-non-modal] [data-ormo-drawer-content]
+) {
   pointer-events: auto;
 }
-[data-ormo-drawer-positioner][data-non-modal] [data-ormo-drawer-backdrop] {
+
+:where(
+  [data-ormo-drawer-positioner][data-non-modal] [data-ormo-drawer-backdrop]
+) {
   display: none;
 }

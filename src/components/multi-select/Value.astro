@@ -4,16 +4,30 @@ import type { MultiSelectValueProps } from "./types";
 
 type Props = MultiSelectValueProps;
 
-const { placeholder, ...attributes }: Props = Astro.props;
+const {
+  placeholder,
+  format = "list",
+  countLabel = "{count} selected",
+  ...attributes
+}: Props = Astro.props;
 const select = getMultiSelectSsrContext();
 if (select && placeholder !== undefined) select.placeholder = placeholder;
+const count = select?.defaultValue.length ?? 0;
+const initialText =
+  count && format === "count"
+    ? countLabel.replace("{count}", String(count))
+    : placeholder;
 ---
 
 <span
   {...attributes}
   data-placeholder-text={placeholder}
+  data-format={format === "count" ? "count" : undefined}
+  data-count-label={format === "count" ? countLabel : undefined}
   data-ormo-multi-select-value
-  data-placeholder={select?.defaultValue.length ? undefined : ""}
+  data-count={select ? String(count) : undefined}
+  data-has-value={count ? "" : undefined}
+  data-placeholder={count ? undefined : ""}
 >
-  {placeholder}
+  {initialText}
 </span>

@@ -106,7 +106,7 @@ Use `aria-current="page"` for the current link. Close the drawer after client-si
   ]}
 />
 
-Trigger accepts `for` to target a detached Root by id. Content accepts `finalFocus`, a CSS selector for explicit focus restoration. All parts forward relevant native attributes.
+Trigger accepts `for` to target a detached Root by id, or spread `drawerTriggerAttrs(target?)` onto your own button. Content accepts `initialFocus` and `finalFocus`, CSS selectors for explicit focus placement on open and focus restoration on close. All parts forward relevant native attributes.
 
 ## Browser API and events
 
@@ -116,11 +116,13 @@ The `<ormo-drawer>` element exposes `open`, `show()`, `hide()` and `toggle(force
 
 ## Keyboard and accessibility
 
-<kbd>Escape</kbd> closes the drawer. Opening moves focus to `autofocus`, then the first tabbable control, then Positioner. Closing restores the trigger or `finalFocus`. Include a visible Title and Close control. Give each nested `<nav>` a useful accessible name.
+<kbd>Escape</kbd> closes the drawer. Opening moves focus to `initialFocus`, then `autofocus`, then the first tabbable control, then Positioner. Closing restores the trigger or `finalFocus`. Include a visible Title and Close control. Give each nested `<nav>` a useful accessible name.
 
 ## Styling
 
-Style placement with `[data-side]`. Root, Trigger and Positioner expose `data-state="open|closed"` and `data-open`. Backdrop and Content are separate styling hooks. Behaviour CSS supplies only the full-viewport positioning and pointer rules.
+Style placement with `[data-side]`. Root, Trigger and Positioner expose `data-state="open|closed"`, `data-open`, `data-starting-style`, and `data-ending-style` for consumer-owned enter and exit transitions. Backdrop and Content are separate styling hooks. Behaviour CSS supplies only the full-viewport positioning and pointer rules.
+
+Content and Backdrop take consumer presentation styles in any cascade layer, such as Tailwind utilities, without `!important`. Positioner is the full-viewport `<dialog>` top-layer host. All runtime selectors use `:where()` so unlayered consumer selectors retain zero-specificity precedence.
 
 ## Production status
 

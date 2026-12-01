@@ -10,6 +10,8 @@ export { default as Page } from "./Page.astro";
 export { default as Root } from "./Root.astro";
 // @ts-ignore -- Astro source modules are resolved by Astro's compiler.
 export { default as Separator } from "./Separator.astro";
+// @ts-ignore -- Astro source modules are resolved by Astro's compiler.
+export { default as Text } from "./Text.astro";
 
 export type {
   BreadcrumbsItemProps,
@@ -18,4 +20,5 @@ export type {
   BreadcrumbsPageProps,
   BreadcrumbsRootProps,
   BreadcrumbsSeparatorProps,
+  BreadcrumbsTextProps,
 } from "./types";

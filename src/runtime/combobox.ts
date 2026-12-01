@@ -14,6 +14,7 @@ import {
   getCollectionItems,
   moveCollectionItem,
 } from "./collection-navigation";
+import { endingStyleAttribute, PopupTransition } from "./popup-transition";
 import "./combobox.css";
 
 const tagName = "ormo-combobox";
@@ -143,6 +144,7 @@ export class OrmoCombobox extends HTMLElement {
   #controller: AbortController | undefined;
   #observer: MutationObserver | undefined;
   #activeItem: HTMLElement | undefined;
+  #transition = new PopupTransition();
   #pendingOpenReason: ComboboxOpenChangeReason = "programmatic";
   #positionerCleanup: ComboboxPositionerCleanup | undefined;
   #lastInputValue = "";
@@ -221,6 +223,7 @@ export class OrmoCombobox extends HTMLElement {
   }
 
   disconnectedCallback(): void {
+    this.#transition.clear();
     const content = this.#content;
     if (content && this.open) {
       try {
@@ -681,6 +684,7 @@ export class OrmoCombobox extends HTMLElement {
       this.#highlight(undefined);
     }
     this.#measureInput();
+    this.#transition.beginOpening(this.#content, () => this.open);
     try {
       this.#content.showPopover();
     } catch {
@@ -693,6 +697,7 @@ export class OrmoCombobox extends HTMLElement {
   #hide(reason: ComboboxOpenChangeReason): void {
     if (!this.open || !this.#content) return;
     this.#pendingOpenReason = reason;
+    this.#transition.beginClosing(this.#content, () => this.open);
     try {
       this.#content.hidePopover();
     } catch {
@@ -907,6 +912,10 @@ export class OrmoCombobox extends HTMLElement {
 
   #handleToggle = (): void => {
     const open = this.open;
+    const content = this.#content;
+    if (!open && content && !content.hasAttribute(endingStyleAttribute)) {
+      this.#transition.beginClosing(content, () => this.open);
+    }
     const reason = this.#pendingOpenReason;
     this.#synchronizeOpen(open, reason);
     this.#pendingOpenReason = open ? "outside" : "programmatic";

@@ -133,6 +133,13 @@ All parts forward relevant native attributes.
       description: "Disables selection throughout the root.",
     },
     {
+      name: "hiddenUntilFound",
+      type: "boolean",
+      defaultValue: "false",
+      description:
+        'Uses `hidden="until-found"` on inactive panels so browser find-in-page and fragment navigation can reveal matching panels.',
+    },
+    {
       name: "class",
       type: "string",
       description: "Adds class names to the rendered custom element.",
@@ -154,6 +161,12 @@ All parts forward relevant native attributes.
       type: "native attributes",
       description:
         "Renders the element with role=tablist and should receive an accessible name.",
+    },
+    {
+      name: "Tabs.Indicator",
+      type: "native attributes",
+      description:
+        "Optional decorative span inside Tabs.List whose inline CSS variables track the active tab position and size.",
     },
     {
       name: "Tabs.Tab value",
@@ -181,7 +194,7 @@ All parts forward relevant native attributes.
 
 ## JavaScript API
 
-The `<ormo-tabs>` element exposes `value`, `orientation`, `activateOnFocus`, `loopFocus` and `disabled`. User selection emits non-cancellable `ormo:value-change` with `{ value }`; direct `value` assignment updates selection without emitting the event.
+The `<ormo-tabs>` element exposes `value`, `orientation`, `activateOnFocus`, `loopFocus`, `hiddenUntilFound` and `disabled`. User selection, `beforematch` reveals, and invalid form-control reveals emit non-cancellable `ormo:value-change` with `{ value }`; direct `value` assignment updates selection without emitting the event.
 
 <CodeBlock
   lang="js"
@@ -232,7 +245,7 @@ Tabs implements the WAI-ARIA tabs pattern with generated tab/panel relationships
 
 ## Styling
 
-Style the consumer classes and public `data-state`, `data-disabled` and `data-orientation` attributes. Active tabs and panels use `data-state="active"`; inactive parts use `"inactive"`. Internal `data-ormo-tabs-*` attributes are runtime ownership selectors.
+Style the consumer classes and public `data-state`, `data-active`, `data-disabled`, `data-orientation`, `data-overflow-start`, and `data-overflow-end` attributes. Active tabs and panels use `data-state="active"` and `data-active`; inactive parts use `data-state="inactive"`. `Tabs.Indicator` exposes `--ormo-tabs-indicator-offset`, `--ormo-tabs-indicator-size`, `--ormo-tabs-indicator-left`, `--ormo-tabs-indicator-top`, `--ormo-tabs-indicator-width`, and `--ormo-tabs-indicator-height` (plus `data-ready` once measured). Internal `data-ormo-tabs-*` attributes are runtime ownership selectors.
 
 ## Runtime
 

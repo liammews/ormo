@@ -1,8 +1,14 @@
-import type { FieldControlElement } from "../components/field/types";
+import type {
+  FieldControlElement,
+  FieldValidationBubble,
+  FieldValidationTrigger,
+} from "../components/field/types";
+import { isFieldControl, willValidateControl } from "./field-validation";
 
 export interface RegisteredField extends HTMLElement {
   readonly state: { invalid: boolean };
-  validate(): Promise<boolean>;
+  readonly validationBubble: FieldValidationBubble;
+  validate(trigger?: FieldValidationTrigger): Promise<boolean>;
 }
 
 interface FormFieldRegistry {
@@ -13,14 +19,7 @@ interface FormFieldRegistry {
 const controlSelector = 'input:not([type="hidden"]), select, textarea';
 const registries = new WeakMap<HTMLFormElement, FormFieldRegistry>();
 const resumableForms = new WeakSet<HTMLFormElement>();
-
-function isFieldControl(element: Element): element is FieldControlElement {
-  return (
-    element instanceof HTMLInputElement ||
-    element instanceof HTMLSelectElement ||
-    element instanceof HTMLTextAreaElement
-  );
-}
+const pendingFocusForms = new WeakSet<HTMLFormElement>();
 
 function firstInvalidControl(
   form: HTMLFormElement,
@@ -28,9 +27,32 @@ function firstInvalidControl(
   return Array.from(form.querySelectorAll(controlSelector))
     .filter(isFieldControl)
     .find((control) => {
+      if (!willValidateControl(control)) {
+        return false;
+      }
       const field = control.closest<RegisteredField>("ormo-field");
       return field?.state.invalid === true;
     });
+}
+
+export function scheduleInvalidFocus(form: HTMLFormElement): void {
+  if (pendingFocusForms.has(form)) {
+    return;
+  }
+
+  pendingFocusForms.add(form);
+  queueMicrotask(() => {
+    pendingFocusForms.delete(form);
+    if (!form.isConnected) {
+      return;
+    }
+
+    const invalidControl = firstInvalidControl(form);
+    const invalidField = invalidControl?.closest<RegisteredField>("ormo-field");
+    if (invalidControl && invalidField?.validationBubble === "none") {
+      invalidControl.focus();
+    }
+  });
 }
 
 export function registerField(
@@ -59,37 +81,43 @@ export function registerField(
         (candidate) => candidate.isConnected,
       );
 
-      void Promise.all(fields.map((candidate) => candidate.validate())).then(
-        (results) => {
-          const invalidControl = firstInvalidControl(form);
-          if (results.includes(false) || invalidControl) {
-            invalidControl?.focus();
-            if (invalidControl && !invalidControl.validity.valid) {
-              reportValidity(invalidControl);
-            }
-            return;
+      void Promise.all(
+        fields.map((candidate) => candidate.validate("submit")),
+      ).then((results) => {
+        const invalidControl = firstInvalidControl(form);
+        if (results.includes(false) || invalidControl) {
+          invalidControl?.focus();
+          const invalidField =
+            invalidControl?.closest<RegisteredField>("ormo-field");
+          if (
+            invalidControl &&
+            !invalidControl.validity.valid &&
+            invalidField?.validationBubble !== "none"
+          ) {
+            reportValidity(invalidControl);
           }
+          return;
+        }
 
-          const submitter =
-            event.submitter instanceof HTMLButtonElement ||
-            event.submitter instanceof HTMLInputElement
-              ? event.submitter
-              : undefined;
-          setTimeout(() => {
-            if (!form.isConnected) return;
-            resumableForms.add(form);
-            try {
-              form.requestSubmit(
-                submitter && submitter.isConnected && submitter.form === form
-                  ? submitter
-                  : undefined,
-              );
-            } finally {
-              resumableForms.delete(form);
-            }
-          }, 0);
-        },
-      );
+        const submitter =
+          event.submitter instanceof HTMLButtonElement ||
+          event.submitter instanceof HTMLInputElement
+            ? event.submitter
+            : undefined;
+        setTimeout(() => {
+          if (!form.isConnected) return;
+          resumableForms.add(form);
+          try {
+            form.requestSubmit(
+              submitter && submitter.isConnected && submitter.form === form
+                ? submitter
+                : undefined,
+            );
+          } finally {
+            resumableForms.delete(form);
+          }
+        }, 0);
+      });
     };
 
     registry = { fields: new Set(), submitHandler };

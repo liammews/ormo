@@ -13,6 +13,7 @@ const {
   activateOnFocus = false,
   loopFocus = true,
   disabled = false,
+  hiddenUntilFound = false,
   id,
   ...attributes
 } = Astro.props;
@@ -23,6 +24,7 @@ const ssrContext = {
   defaultValue,
   orientation,
   disabled,
+  hiddenUntilFound,
   selectedValue: null as string | null,
   rootId,
   nextIndex: 0,
@@ -42,6 +44,7 @@ const content = await renderWithTabsContext(ssrContext, () =>
   data-activate-on-focus={activateOnFocus ? "" : undefined}
   data-loop-focus={loopFocus ? undefined : "false"}
   data-disabled={disabled ? "" : undefined}
+  data-hidden-until-found={hiddenUntilFound ? "" : undefined}
   data-default-value={defaultValue}
   set:html={content}
 />

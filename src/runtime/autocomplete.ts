@@ -13,6 +13,7 @@ import {
   getCollectionItems,
   moveCollectionItem,
 } from "./collection-navigation";
+import { endingStyleAttribute, PopupTransition } from "./popup-transition";
 import "./autocomplete.css";
 
 const tagName = "ormo-autocomplete";
@@ -136,6 +137,7 @@ export class OrmoAutocomplete extends HTMLElement {
   #controller: AbortController | undefined;
   #observer: MutationObserver | undefined;
   #active: HTMLElement | undefined;
+  #transition = new PopupTransition();
   #lastValue = "";
   #pendingReason: AutocompleteOpenChangeReason = "programmatic";
   #positionerCleanup: AutocompletePositionerCleanup | undefined;
@@ -216,6 +218,7 @@ export class OrmoAutocomplete extends HTMLElement {
   }
 
   disconnectedCallback(): void {
+    this.#transition.clear();
     if (this.#content && this.open) {
       try {
         this.#content.hidePopover();
@@ -618,6 +621,7 @@ export class OrmoAutocomplete extends HTMLElement {
     this.#pendingReason = reason;
     this.#highlight(highlight ? this.#visibleItems[0] : undefined);
     this.#measure();
+    this.#transition.beginOpening(this.#content, () => this.open);
     try {
       this.#content.showPopover();
     } catch {
@@ -629,6 +633,7 @@ export class OrmoAutocomplete extends HTMLElement {
   #hide(reason: AutocompleteOpenChangeReason): void {
     if (!this.open || !this.#content) return;
     this.#pendingReason = reason;
+    this.#transition.beginClosing(this.#content, () => this.open);
     try {
       this.#content.hidePopover();
     } catch {
@@ -779,6 +784,10 @@ export class OrmoAutocomplete extends HTMLElement {
   };
   #onToggle = (): void => {
     const open = this.open;
+    const content = this.#content;
+    if (!open && content && !content.hasAttribute(endingStyleAttribute)) {
+      this.#transition.beginClosing(content, () => this.open);
+    }
     const reason = this.#pendingReason;
     this.#syncOpen(open, reason);
     this.#pendingReason = open ? "outside" : "programmatic";

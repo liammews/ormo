@@ -8,6 +8,10 @@ export type DialogBeforeCloseReason = Exclude<
 >;
 
 export interface DialogRootProps extends HTMLAttributes<"div"> {
+  /** Controls whether the dialog is open. */
+  open?: boolean;
+  /** Sets the initial uncontrolled open state. */
+  defaultOpen?: boolean;
   /** Prevents pointer presses outside Content from closing the dialog. */
   disablePointerDismissal?: boolean;
 }
@@ -39,6 +43,7 @@ export interface DialogOpenChangeDetail {
   open: boolean;
   reason: DialogCloseReason | "trigger";
   returnValue: string;
+  trigger?: HTMLElement | undefined;
 }
 
 export interface DialogBeforeCloseDetail {
@@ -52,7 +57,7 @@ export type DialogOpenChangeEvent = CustomEvent<DialogOpenChangeDetail>;
 
 export interface OrmoDialogElement extends HTMLElement {
   finalFocus: HTMLElement | null;
-  readonly open: boolean;
+  open: boolean;
   showModal(): void;
   close(returnValue?: string): void;
 }

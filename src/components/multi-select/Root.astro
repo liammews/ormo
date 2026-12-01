@@ -15,12 +15,14 @@ const {
   form,
   defaultValue = [],
   disabled = false,
+  readOnly = false,
   required = false,
   autocomplete,
   positioning = "css-anchor",
   ...attributes
 } = Astro.props as MultiSelectRootProps & {
   positioning?: "css-anchor" | "floating";
+  readOnly?: boolean;
 };
 
 const rootId = native ? id : (id ?? createMultiSelectRootId());
@@ -28,6 +30,7 @@ const context: MultiSelectSsrContext = {
   native,
   rootId: rootId ?? createMultiSelectRootId(),
   defaultValue,
+  readOnly,
   items: [],
   groupCount: 0,
 };
@@ -86,7 +89,10 @@ for (const item of context.items) {
       data-ormo-multi-select-root
       data-default-value={JSON.stringify(defaultValue)}
       data-disabled={disabled ? "" : undefined}
+      data-readonly={readOnly ? "" : undefined}
       data-required={required ? "" : undefined}
+      data-count={String(defaultValue.length)}
+      data-has-value={defaultValue.length ? "" : undefined}
       data-positioning={positioning === "floating" ? "floating" : undefined}
       data-state="closed"
     >

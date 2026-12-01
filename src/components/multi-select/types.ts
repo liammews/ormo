@@ -3,6 +3,7 @@ import type { HTMLAttributes } from "astro/types";
 export type MultiSelectSide = "top" | "right" | "bottom" | "left";
 export type MultiSelectAlign = "start" | "center" | "end";
 export type MultiSelectPositioning = "css-anchor" | "floating";
+export type MultiSelectValueFormat = "list" | "count";
 export type MultiSelectChangeReason = "item" | "clear" | "programmatic";
 export type MultiSelectOpenChangeReason =
   "trigger" | "escape" | "outside" | "tab" | "programmatic";
@@ -26,6 +27,7 @@ export type MultiSelectCustomRootProps = MultiSelectRootBaseProps &
   Omit<HTMLAttributes<"div">, "value"> & {
     native?: false;
     positioning?: MultiSelectPositioning;
+    readOnly?: boolean;
   };
 
 export type MultiSelectRootProps =
@@ -38,6 +40,8 @@ export type MultiSelectTriggerProps = Omit<
 
 export interface MultiSelectValueProps extends HTMLAttributes<"span"> {
   placeholder?: string;
+  format?: MultiSelectValueFormat;
+  countLabel?: string;
 }
 
 export type MultiSelectIconProps = Omit<HTMLAttributes<"span">, "aria-hidden">;
@@ -101,6 +105,7 @@ export type MultiSelectOpenChangeEvent =
 export interface OrmoMultiSelectElement extends HTMLElement {
   value: string[];
   disabled: boolean;
+  readOnly: boolean;
   readonly open: boolean;
   show(): void;
   hide(): void;

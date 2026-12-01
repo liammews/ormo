@@ -1,9 +1,36 @@
 import type {
   FieldControlElement,
+  FieldValidationTrigger,
   FieldValidatorContext,
 } from "../components/field/types";
 
 const internallyCheckedControls = new WeakSet<FieldControlElement>();
+
+export function isFieldControl(
+  element: Element,
+): element is FieldControlElement {
+  return (
+    element instanceof HTMLInputElement ||
+    element instanceof HTMLSelectElement ||
+    element instanceof HTMLTextAreaElement
+  );
+}
+
+export function isInDisabledFieldset(element: Element): boolean {
+  let fieldset = element.parentElement?.closest("fieldset[disabled]");
+  while (fieldset) {
+    const firstLegend = fieldset.querySelector(":scope > legend");
+    if (!firstLegend || !firstLegend.contains(element)) {
+      return true;
+    }
+    fieldset = fieldset.parentElement?.closest("fieldset[disabled]");
+  }
+  return false;
+}
+
+export function willValidateControl(control: FieldControlElement): boolean {
+  return control.willValidate && !isInDisabledFieldset(control);
+}
 
 export function validityCheckWithoutRevalidation(
   control: FieldControlElement,
@@ -42,6 +69,7 @@ export function isInternallyCheckedControl(
 export function getValidatorContext(
   control: FieldControlElement,
   signal: AbortSignal,
+  trigger: FieldValidationTrigger = "programmatic",
 ): FieldValidatorContext {
   let formData: FormData | null = null;
   if (control.form) {
@@ -51,5 +79,5 @@ export function getValidatorContext(
       formData = null;
     }
   }
-  return { formData, signal };
+  return { formData, signal, trigger };
 }

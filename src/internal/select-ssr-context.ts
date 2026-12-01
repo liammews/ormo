@@ -13,6 +13,7 @@ export interface SelectSsrContext {
   native: boolean;
   rootId: string;
   defaultValue: string;
+  readOnly?: boolean;
   items: SelectSsrItem[];
   placeholder?: string;
   groupCount: number;

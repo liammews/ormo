@@ -2,6 +2,7 @@ import type {
   TooltipAlign,
   TooltipCloseReason,
   TooltipOpenChangeDetail,
+  TooltipOpenOnFocus,
   TooltipSide,
 } from "../components/tooltip/types";
 import {
@@ -9,7 +10,7 @@ import {
   PopupTransition,
   startingStyleAttribute,
 } from "./popup-transition";
-import { getTabbableElements } from "./focus";
+import { getTabbableElements, isRestoringFocus } from "./focus";
 import "./tooltip.css";
 
 const tagName = "ormo-tooltip";
@@ -24,7 +25,7 @@ const notifyPointerOver = Symbol("notifyPointerOver");
 const notifyPointerOut = Symbol("notifyPointerOut");
 const notifyFocusIn = Symbol("notifyFocusIn");
 const notifyFocusOut = Symbol("notifyFocusOut");
-const notifyTriggerClick = Symbol("notifyTriggerClick");
+const notifyTriggerPress = Symbol("notifyTriggerPress");
 
 export type TooltipPositionerCleanup = () => void;
 
@@ -187,6 +188,14 @@ function isTooltipOpen(content: HTMLElement): boolean {
   }
 }
 
+function matchesFocusVisible(element: HTMLElement): boolean {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
+
 function parseSide(value: string | undefined): TooltipSide {
   if (
     value === "top" ||
@@ -291,7 +300,12 @@ export class OrmoTooltip extends HTMLElement {
   #triggerSnapshots = new WeakMap<HTMLElement, TriggerSnapshot>();
 
   static get observedAttributes(): string[] {
-    return ["data-delay", "data-close-delay", "data-disabled"];
+    return [
+      "data-delay",
+      "data-close-delay",
+      "data-disabled",
+      "data-open-on-focus",
+    ];
   }
 
   connectedCallback(): void {
@@ -327,7 +341,12 @@ export class OrmoTooltip extends HTMLElement {
     this.#observer?.disconnect();
     this.#observer = new MutationObserver(() => this.#prepareParts());
     this.#observer.observe(this, {
-      attributeFilter: ["data-delay", "data-close-delay", "data-disabled"],
+      attributeFilter: [
+        "data-delay",
+        "data-close-delay",
+        "data-disabled",
+        "data-open-on-focus",
+      ],
       attributes: true,
       childList: true,
       subtree: true,
@@ -386,6 +405,20 @@ export class OrmoTooltip extends HTMLElement {
     }
   }
 
+  get openOnFocus(): TooltipOpenOnFocus {
+    return this.getAttribute("data-open-on-focus") === "always"
+      ? "always"
+      : "visible";
+  }
+
+  set openOnFocus(value: TooltipOpenOnFocus) {
+    if (value === "always") {
+      this.setAttribute("data-open-on-focus", "always");
+    } else {
+      this.removeAttribute("data-open-on-focus");
+    }
+  }
+
   get open(): boolean {
     const content = this.#content;
     return content ? isTooltipOpen(content) : false;
@@ -439,6 +472,10 @@ export class OrmoTooltip extends HTMLElement {
       return;
     }
 
+    if (!this.#shouldOpenOnFocus(trigger)) {
+      return;
+    }
+
     this.#focusInside = true;
     this.#invoker = trigger;
     this.#clearCloseTimer();
@@ -463,15 +500,25 @@ export class OrmoTooltip extends HTMLElement {
     this.#scheduleClose("focus");
   }
 
-  [notifyTriggerClick](trigger: HTMLElement): void {
-    if (!this.open) {
-      return;
-    }
-
+  [notifyTriggerPress](trigger: HTMLElement): void {
     this.#invoker = trigger;
     this.#suppressOpen = true;
     this.#clearTimers();
-    this.#hide("trigger");
+    if (this.open) {
+      this.#hide("trigger");
+    }
+  }
+
+  #shouldOpenOnFocus(trigger: HTMLElement): boolean {
+    if (this.openOnFocus === "always") {
+      return true;
+    }
+
+    if (isRestoringFocus(trigger)) {
+      return false;
+    }
+
+    return matchesFocusVisible(trigger);
   }
 
   get #content(): HTMLElement | undefined {
@@ -1225,6 +1272,23 @@ function registerTooltip(root: OrmoTooltip): void {
     );
 
     document.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (!(event.target instanceof Element)) {
+          return;
+        }
+
+        const trigger = event.target.closest<HTMLElement>(triggerSelector);
+        if (!trigger) {
+          return;
+        }
+
+        getTriggerRoot(trigger)?.[notifyTriggerPress](trigger);
+      },
+      { signal: controller.signal, capture: true },
+    );
+
+    document.addEventListener(
       "click",
       (event) => {
         if (event.defaultPrevented || !(event.target instanceof Element)) {
@@ -1236,7 +1300,7 @@ function registerTooltip(root: OrmoTooltip): void {
           return;
         }
 
-        getTriggerRoot(trigger)?.[notifyTriggerClick](trigger);
+        getTriggerRoot(trigger)?.[notifyTriggerPress](trigger);
       },
       { signal: controller.signal },
     );

@@ -13,8 +13,21 @@
   position-anchor: var(--ormo-dropdown-menu-anchor);
 }
 
-:where([data-ormo-dropdown-menu-content]):not(:popover-open):not([data-open]) {
-  display: none !important;
+:where([data-ormo-dropdown-menu-content]):not(:popover-open):not(
+    [data-open]
+  ):not([data-ending-style]) {
+  display: none;
+}
+
+/* ItemIndicator is semantic presentation for checked checkbox/radio rows. Keep
+   its space stable while hiding it from unchecked items. */
+:where(
+  [data-ormo-dropdown-menu-checkbox-item]:not([data-checked])
+    [data-ormo-dropdown-menu-item-indicator],
+  [data-ormo-dropdown-menu-radio-item]:not([data-checked])
+    [data-ormo-dropdown-menu-item-indicator]
+) {
+  visibility: hidden;
 }
 
 @supports (anchor-name: --ormo-dropdown-menu) {

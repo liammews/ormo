@@ -1,0 +1,20 @@
+---
+import { getBreadcrumbsListSsrContext } from "../../internal/breadcrumbs-ssr-context";
+import type { BreadcrumbsTextProps } from "./types";
+
+type Props = BreadcrumbsTextProps;
+
+const { name, ...attributes }: Props = Astro.props;
+const list = getBreadcrumbsListSsrContext();
+const microdata = list?.microdata ?? false;
+const useMetaName = microdata && name !== undefined;
+---
+
+<span
+  {...attributes}
+  data-ormo-breadcrumbs-text
+  itemprop={microdata && !useMetaName ? "name" : undefined}
+>
+  <slot />
+</span>
+{useMetaName ? <meta itemprop="name" content={name} /> : null}

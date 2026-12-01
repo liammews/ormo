@@ -10,6 +10,8 @@ type ManagedAttributes = {
   focusableWhenDisabled?: unknown;
   pending?: unknown;
   "data-ormo-button"?: unknown;
+  "data-ormo-button-link"?: unknown;
+  "data-ormo-button-href"?: unknown;
   "data-native-button"?: unknown;
   "data-ormo-button-disabled"?: unknown;
   "data-ormo-button-tabindex"?: unknown;
@@ -28,6 +30,9 @@ function normalizeButtonType(value: unknown): ButtonType {
 
 const { as = "button", ...attributes }: Props = Astro.props;
 const isNonNative = as === "div" || as === "span";
+const isLink =
+  as === "a" ||
+  (as === "button" && "href" in attributes && attributes.href !== undefined);
 
 const buttonAttributes = attributes as HTMLAttributes<"button"> &
   ManagedAttributes;
@@ -119,15 +124,101 @@ const nonNativeTabIndex = nonNativeDisabled
   : enabledNonNativeTabIndex;
 
 const NonNativeTag = isNonNative ? as : "div";
+
+const linkAttributes = attributes as HTMLAttributes<"a"> &
+  ManagedAttributes & { disabled?: unknown; type?: unknown };
+const {
+  href: authoredLinkHref,
+  type: linkTypeAttribute,
+  role: authoredLinkRole,
+  disabled: authoredLinkDisabled = false,
+  nativeButton: linkNativeButtonAttribute,
+  focusableWhenDisabled: authoredLinkFocusableWhenDisabled = false,
+  pending: authoredLinkPending = false,
+  tabindex: linkTabIndexAttribute,
+  "aria-disabled": linkAriaDisabledAttribute,
+  "aria-busy": linkAriaBusy,
+  "data-ormo-button": linkOrmoButtonAttribute,
+  "data-ormo-button-link": linkMarkerAttribute,
+  "data-ormo-button-href": linkHrefMarkerAttribute,
+  "data-native-button": linkNativeMarkerAttribute,
+  "data-ormo-button-disabled": linkDisabledMarkerAttribute,
+  "data-ormo-button-tabindex": linkTabIndexMarkerAttribute,
+  "data-disabled": linkDisabledAttribute,
+  "data-pending": linkPendingAttribute,
+  "data-focusable-when-disabled": linkFocusableAttribute,
+  ...linkRest
+} = linkAttributes;
+void [
+  linkTypeAttribute,
+  linkNativeButtonAttribute,
+  linkAriaDisabledAttribute,
+  linkOrmoButtonAttribute,
+  linkMarkerAttribute,
+  linkHrefMarkerAttribute,
+  linkNativeMarkerAttribute,
+  linkDisabledMarkerAttribute,
+  linkTabIndexMarkerAttribute,
+  linkDisabledAttribute,
+  linkPendingAttribute,
+  linkFocusableAttribute,
+];
+
+const linkHref =
+  typeof authoredLinkHref === "string" ? authoredLinkHref : undefined;
+const linkDisabled = normalizeBoolean(authoredLinkDisabled);
+const linkFocusableWhenDisabled = normalizeBoolean(
+  authoredLinkFocusableWhenDisabled,
+);
+const linkPending = normalizeBoolean(authoredLinkPending);
+const hasAuthoredLinkTabIndex =
+  linkTabIndexAttribute !== undefined && linkTabIndexAttribute !== null;
+const enabledLinkTabIndex = hasAuthoredLinkTabIndex
+  ? String(linkTabIndexAttribute)
+  : undefined;
+const parsedLinkTabIndex =
+  enabledLinkTabIndex !== undefined ? Number(enabledLinkTabIndex) : Number.NaN;
+const linkTabIndex = linkDisabled
+  ? linkFocusableWhenDisabled
+    ? !Number.isNaN(parsedLinkTabIndex) && parsedLinkTabIndex >= 0
+      ? enabledLinkTabIndex
+      : 0
+    : undefined
+  : linkTabIndexAttribute;
+
 const needsRuntime =
   import.meta.env.DEV ||
   isNonNative ||
-  focusableWhenDisabled ||
+  (isLink && linkDisabled) ||
+  (!isLink && !isNonNative && focusableWhenDisabled) ||
   nonNativeFocusableWhenDisabled;
 ---
 
 {
-  isNonNative ? (
+  isLink ? (
+    <a
+      {...linkRest}
+      href={linkDisabled ? undefined : linkHref}
+      role={linkDisabled ? "link" : authoredLinkRole}
+      tabindex={linkTabIndex}
+      aria-disabled={linkDisabled ? "true" : undefined}
+      aria-busy={linkPending ? "true" : linkAriaBusy}
+      data-ormo-button
+      data-ormo-button-link
+      data-ormo-button-href={linkDisabled ? linkHref : undefined}
+      data-ormo-button-disabled={linkDisabled ? "" : undefined}
+      data-ormo-button-tabindex={
+        linkDisabled && enabledLinkTabIndex !== undefined
+          ? enabledLinkTabIndex
+          : undefined
+      }
+      data-disabled={linkDisabled ? "" : undefined}
+      data-pending={linkPending ? "" : undefined}
+      data-focusable-when-disabled={linkFocusableWhenDisabled ? "" : undefined}
+    >
+      <slot />
+    </a>
+  ) : isNonNative ? (
     <NonNativeTag
       {...nonNativeRest}
       role="button"

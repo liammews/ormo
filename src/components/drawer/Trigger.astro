@@ -1,7 +1,10 @@
 ---
+import { getDrawerSsrContext } from "../../internal/drawer-ssr-context";
 import type { DrawerTriggerProps } from "./types";
 type Props = DrawerTriggerProps;
 const { type = "button", for: target, ...attributes }: Props = Astro.props;
+const context = getDrawerSsrContext();
+const open = !target && (context?.open ?? false);
 ---
 
 <button
@@ -10,5 +13,6 @@ const { type = "button", for: target, ...attributes }: Props = Astro.props;
   data-ormo-drawer-for={target}
   data-ormo-drawer-trigger
   aria-haspopup="dialog"
-  data-state="closed"><slot /></button
+  aria-expanded={open ? "true" : "false"}
+  data-state={open ? "open" : "closed"}><slot /></button
 >

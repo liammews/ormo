@@ -194,14 +194,17 @@ export function validateButtons(root: ParentNode = document): void {
       );
     }
 
-    const isNative = button.tagName === "BUTTON";
-    const declaredNative = button.getAttribute("data-native-button") === "true";
+    if (button.tagName !== "A") {
+      const isNative = button.tagName === "BUTTON";
+      const declaredNative =
+        button.getAttribute("data-native-button") === "true";
 
-    if (isNative !== declaredNative) {
-      console.warn(
-        '[Ormo Button] data-native-button does not match the rendered element. Native rendering is inferred from as="button".',
-        button,
-      );
+      if (isNative !== declaredNative) {
+        console.warn(
+          '[Ormo Button] data-native-button does not match the rendered element. Native rendering is inferred from as="button".',
+          button,
+        );
+      }
     }
 
     if (

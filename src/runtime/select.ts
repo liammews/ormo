@@ -11,7 +11,10 @@ import {
   getCollectionItems,
   moveCollectionItem,
 } from "./collection-navigation";
+import { restoreFocus } from "./focus";
+import { endingStyleAttribute, PopupTransition } from "./popup-transition";
 import { Typeahead } from "./typeahead";
+import { ensureUniqueId } from "./unique-id";
 import "./select.css";
 
 const tagName = "ormo-select";
@@ -168,6 +171,7 @@ export class OrmoSelect extends HTMLElement {
   #controller: AbortController | undefined;
   #observer: MutationObserver | undefined;
   #activeItem: HTMLElement | undefined;
+  #transition = new PopupTransition();
   #typeahead = new Typeahead();
   #pendingOpenReason: SelectOpenChangeReason = "programmatic";
   #positionerCleanup: SelectPositionerCleanup | undefined;
@@ -242,6 +246,7 @@ export class OrmoSelect extends HTMLElement {
   }
 
   disconnectedCallback(): void {
+    this.#transition.clear();
     this.#controller?.abort();
     this.#controller = undefined;
     this.#observer?.disconnect();
@@ -265,6 +270,15 @@ export class OrmoSelect extends HTMLElement {
 
   set disabled(value: boolean) {
     this.toggleAttribute("data-disabled", Boolean(value));
+    this.#prepare();
+  }
+
+  get readOnly(): boolean {
+    return this.hasAttribute("data-readonly");
+  }
+
+  set readOnly(value: boolean) {
+    this.toggleAttribute("data-readonly", Boolean(value));
     this.#prepare();
   }
 
@@ -330,8 +344,10 @@ export class OrmoSelect extends HTMLElement {
       "aria-labelledby",
       "aria-activedescendant",
       "aria-invalid",
+      "aria-readonly",
       "disabled",
       "data-disabled",
+      "data-readonly",
       "data-state",
       "data-open",
       "data-placeholder",
@@ -363,11 +379,10 @@ export class OrmoSelect extends HTMLElement {
       this.#authoredValueText ??= valuePart.textContent ?? "";
     }
 
-    const baseId = this.id || `ormo-select-${++generatedId}`;
-    if (!this.id) this.id = baseId;
-    if (!control.id) control.id = `${baseId}-control`;
-    if (!trigger.id) trigger.id = `${baseId}-trigger`;
-    if (!content.id) content.id = `${baseId}-content`;
+    const baseId = ensureUniqueId(this, `ormo-select-${++generatedId}`);
+    ensureUniqueId(control, `${baseId}-control`);
+    ensureUniqueId(trigger, `${baseId}-trigger`);
+    ensureUniqueId(content, `${baseId}-content`);
 
     trigger.setAttribute("aria-controls", content.id);
     // Treat trigger presses as inside the popover for native light dismissal.
@@ -392,9 +407,15 @@ export class OrmoSelect extends HTMLElement {
     }
 
     const disabled = this.disabled;
+    const readOnly = this.readOnly;
+    if (disabled || readOnly) this.#hide("programmatic");
+    if (readOnly) trigger.removeAttribute("popovertarget");
     control.disabled = disabled;
     trigger.disabled = disabled;
     trigger.toggleAttribute("data-disabled", disabled);
+    trigger.toggleAttribute("data-readonly", readOnly);
+    if (readOnly) trigger.setAttribute("aria-readonly", "true");
+    else trigger.removeAttribute("aria-readonly");
     content.toggleAttribute("data-disabled", disabled);
 
     const anchorName = `--${baseId}-anchor`;
@@ -402,7 +423,7 @@ export class OrmoSelect extends HTMLElement {
     content.style.setProperty("--ormo-select-anchor", anchorName);
 
     for (const [index, item] of this.#items.entries()) {
-      if (!item.id) item.id = `${baseId}-item-${index + 1}`;
+      ensureUniqueId(item, `${baseId}-item-${index + 1}`);
     }
 
     control.tabIndex = -1;
@@ -514,6 +535,7 @@ export class OrmoSelect extends HTMLElement {
       clear.disabled =
         clear.hasAttribute("data-item-disabled") ||
         this.disabled ||
+        this.readOnly ||
         value === "";
       clear.hidden = value === "";
       clear.toggleAttribute("data-disabled", clear.disabled);
@@ -599,7 +621,7 @@ export class OrmoSelect extends HTMLElement {
   }
 
   #show(reason: SelectOpenChangeReason): void {
-    if (this.disabled || this.open) return;
+    if (this.disabled || this.readOnly || this.open) return;
     const content = this.#content;
     if (!content) return;
     this.#pendingOpenReason = reason;
@@ -610,6 +632,7 @@ export class OrmoSelect extends HTMLElement {
       selected && !isItemDisabled(selected) ? selected : undefined,
     );
     this.#measureTrigger();
+    this.#transition.beginOpening(content, () => this.open);
     try {
       content.showPopover();
     } catch {
@@ -624,6 +647,7 @@ export class OrmoSelect extends HTMLElement {
     const content = this.#content;
     if (!content) return;
     this.#pendingOpenReason = reason;
+    this.#transition.beginClosing(content, () => this.open);
     try {
       content.hidePopover();
     } catch {
@@ -702,11 +726,11 @@ export class OrmoSelect extends HTMLElement {
   }
 
   #selectItem(item: HTMLElement): void {
-    if (isItemDisabled(item)) return;
+    if (this.disabled || this.readOnly || isItemDisabled(item)) return;
     const value = itemValue(item);
     if (value === this.value || this.#setValue(value, "item", true)) {
       this.#hide("selection");
-      this.#trigger?.focus();
+      restoreFocus(this.#trigger);
     }
   }
 
@@ -727,9 +751,10 @@ export class OrmoSelect extends HTMLElement {
     if (target.closest(triggerSelector)) {
       // The runtime handles activation; do not also run the native toggle.
       event.preventDefault();
-      this.toggle();
+      if (!this.disabled && !this.readOnly) this.toggle();
       return;
     }
+    if (this.disabled || this.readOnly) return;
     if (target.closest(clearSelector)) {
       this.#setValue("", "clear", true);
       this.#trigger?.focus();
@@ -740,7 +765,8 @@ export class OrmoSelect extends HTMLElement {
   };
 
   #handleKeyDown = (event: KeyboardEvent): void => {
-    if (event.target !== this.#trigger || this.disabled) return;
+    if (event.target !== this.#trigger || this.disabled || this.readOnly)
+      return;
 
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -785,11 +811,17 @@ export class OrmoSelect extends HTMLElement {
 
   #handleToggle = (): void => {
     const open = this.open;
+    const content = this.#content;
+    if (!open && content && !content.hasAttribute(endingStyleAttribute)) {
+      this.#transition.beginClosing(content, () => this.open);
+    }
     const reason = open ? this.#pendingOpenReason : this.#pendingOpenReason;
     this.#synchronizeOpen(open, reason);
     this.#pendingOpenReason = open ? "outside" : "programmatic";
     if (!open && reason !== "selection" && reason !== "tab") {
-      this.#trigger?.focus();
+      restoreFocus(this.#trigger, {
+        focusVisible: reason === "outside" ? false : undefined,
+      });
     }
   };
 

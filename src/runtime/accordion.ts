@@ -7,6 +7,7 @@ import {
   setAccordionContentState,
   setAccordionContentWidth,
 } from "./accordion-content-state";
+import { ensureUniqueId } from "./unique-id";
 
 const tagName = "ormo-accordion";
 const itemSelector = "[data-ormo-accordion-item]";
@@ -224,17 +225,14 @@ export class OrmoAccordion extends HTMLElement {
   }
 
   #prepareParts(): void {
-    if (!this.id) {
-      generatedId += 1;
-      this.id = `ormo-accordion-${generatedId}`;
-    }
+    ensureUniqueId(this, `ormo-accordion-${++generatedId}`);
 
     this.#getParts().forEach(
       ({ item, header, trigger, content, disabled }, index) => {
         const indexValue = String(index);
 
-        trigger.id ||= `${this.id}-trigger-${index + 1}`;
-        content.id ||= `${this.id}-content-${index + 1}`;
+        ensureUniqueId(trigger, `${this.id}-trigger-${index + 1}`);
+        ensureUniqueId(content, `${this.id}-content-${index + 1}`);
 
         trigger.disabled = disabled;
         this.#lastAppliedTriggerDisabled.set(trigger, disabled);

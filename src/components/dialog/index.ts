@@ -10,6 +10,8 @@ export { default as Root } from "./Root.astro";
 export { default as Title } from "./Title.astro";
 // @ts-ignore -- Astro source modules are resolved by Astro's compiler.
 export { default as Trigger } from "./Trigger.astro";
+export { dialogTriggerAttrs } from "./helpers";
+export type { DialogTriggerAttrs } from "./helpers";
 
 export type {
   DialogBeforeCloseDetail,

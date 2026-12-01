@@ -8,6 +8,7 @@ import {
   getTabbableElements,
   isProgrammaticallyFocusable,
   resolveFinalFocus,
+  restoreFocus,
 } from "./focus";
 import {
   endingStyleAttribute,
@@ -241,6 +242,7 @@ export class OrmoPopover extends HTMLElement {
   #observer: MutationObserver | undefined;
   #openReason: "programmatic" | "trigger" | undefined;
   #pendingReason: PopoverCloseReason | "trigger" = "programmatic";
+  #pendingRestoreFocusVisible: boolean | undefined;
   #floatingStyleSnapshot: FloatingStyleSnapshot | undefined;
   #positionerCleanup: PopoverPositionerCleanup | undefined;
   #returnValue = "";
@@ -334,10 +336,11 @@ export class OrmoPopover extends HTMLElement {
     }
   }
 
-  [openFromTrigger](trigger: HTMLElement): void {
+  [openFromTrigger](trigger: HTMLElement, fromPointer = false): void {
     this.#prepareParts();
     this.#invoker = trigger;
     if (this.open) {
+      this.#pendingRestoreFocusVisible = fromPointer ? false : undefined;
       this.#hide("trigger", "");
     } else {
       this.#show("trigger");
@@ -440,7 +443,9 @@ export class OrmoPopover extends HTMLElement {
     this.#stopPositioner();
     this.#clearTriggerMetrics(content);
     this.#setOpenState(false);
-    this.#resolveFinalFocus(content)?.focus();
+    const focusVisible = this.#pendingRestoreFocusVisible;
+    this.#pendingRestoreFocusVisible = undefined;
+    restoreFocus(this.#resolveFinalFocus(content), { focusVisible });
     this.#invoker = undefined;
 
     this.#dispatchOpenChange({
@@ -807,6 +812,7 @@ export class OrmoPopover extends HTMLElement {
 
     const closeControl = event.target.closest<HTMLButtonElement>(closeSelector);
     if (closeControl && belongsToRoot(closeControl, this)) {
+      this.#pendingRestoreFocusVisible = event.detail > 0 ? false : undefined;
       this.#hide("close", closeControl.value);
     }
   };
@@ -885,6 +891,7 @@ export class OrmoPopover extends HTMLElement {
 
     // Native auto popover light-dismiss will close; record reason.
     this.#pendingReason = "outside";
+    this.#pendingRestoreFocusVisible = false;
   };
 
   #handleBeforeSwap = (): void => {
@@ -974,7 +981,7 @@ function registerPopover(root: OrmoPopover): void {
           return;
         }
 
-        triggerRoot[openFromTrigger](trigger);
+        triggerRoot[openFromTrigger](trigger, event.detail > 0);
       },
       { signal: controller.signal },
     );

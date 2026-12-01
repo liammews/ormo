@@ -2,6 +2,9 @@ import { experimental_AstroContainer } from "astro/container";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import Default from "../fixtures/tabs/Default.astro";
+import Indicator from "../../src/components/tabs/Indicator.astro";
+import Panel from "../../src/components/tabs/Panel.astro";
+import Root from "../../src/components/tabs/Root.astro";
 import { findOpeningTag } from "./helpers/astro";
 
 describe("Tabs markup", () => {
@@ -34,5 +37,34 @@ describe("Tabs markup", () => {
     expect(disabled).toContain('aria-selected="false"');
     expect(disabled).toContain('tabindex="-1"');
     expect(inactive).toContain("hidden");
+  });
+
+  it("renders Indicator, data-active, and hiddenUntilFound markers", async () => {
+    const defaultHtml = await container.renderToString(Default);
+    const selected = findOpeningTag(
+      defaultHtml,
+      "button",
+      'aria-selected="true"',
+    );
+    expect(selected).toContain("data-active");
+
+    const indicatorHtml = await container.renderToString(Indicator);
+    const indicator = findOpeningTag(
+      indicatorHtml,
+      "span",
+      "data-ormo-tabs-indicator",
+    );
+    expect(indicator).toContain('aria-hidden="true"');
+
+    const rootHtml = await container.renderToString(Root, {
+      props: { id: "searchable-tabs", hiddenUntilFound: true },
+    });
+    const root = findOpeningTag(rootHtml, "ormo-tabs", 'id="searchable-tabs"');
+    expect(root).toContain("data-hidden-until-found");
+
+    const panelHtml = await container.renderToString(Panel, {
+      props: { value: "details" },
+    });
+    expect(panelHtml).toContain("hidden");
   });
 });

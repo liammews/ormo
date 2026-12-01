@@ -78,7 +78,7 @@ describe("dialog", () => {
     ).toBe(true);
     expect(document.documentElement.style.overflow).toBe("hidden");
     expect(changes).toEqual([
-      { open: true, reason: "trigger", returnValue: "" },
+      { open: true, reason: "trigger", returnValue: "", trigger },
     ]);
   });
 
@@ -97,7 +97,7 @@ describe("dialog", () => {
     ).toBe(false);
     expect(
       (listener.mock.calls.at(-1)?.[0] as DialogOpenChangeEvent).detail,
-    ).toEqual({ open: false, reason: "close", returnValue: "done" });
+    ).toEqual({ open: false, reason: "close", returnValue: "done", trigger });
   });
 
   it("allows a Close click to be prevented", () => {
@@ -477,5 +477,28 @@ describe("dialog", () => {
     document.body.append(root);
     expect(content.open).toBe(false);
     expect(root.dataset.state).toBe("closed");
+  });
+
+  it("supports open property setter and data-initial-open", async () => {
+    const { root, content } = createDialog();
+    root.open = true;
+    expect(root.open).toBe(true);
+    expect(content.open).toBe(true);
+
+    root.open = false;
+    expect(root.open).toBe(false);
+    expect(content.open).toBe(false);
+
+    const initial = document.createElement("ormo-dialog") as OrmoDialogElement;
+    initial.setAttribute("data-initial-open", "");
+    initial.innerHTML = `
+      <dialog data-ormo-dialog-content>
+        <h2 data-ormo-dialog-title>Welcome</h2>
+        <button type="button" data-ormo-dialog-close>Close</button>
+      </dialog>
+    `;
+    document.body.append(initial);
+    await Promise.resolve();
+    expect(initial.open).toBe(true);
   });
 });

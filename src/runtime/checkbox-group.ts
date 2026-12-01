@@ -4,6 +4,7 @@ import type {
   OrmoCheckboxGroupElement,
 } from "../components/checkbox/types";
 import { initializeCheckboxRuntime, validateCheckboxes } from "./checkbox";
+import { willValidateControl } from "./field-validation";
 
 const tagName = "ormo-checkbox-group";
 const checkboxSelector = "[data-ormo-checkbox]";
@@ -341,7 +342,9 @@ export class OrmoCheckboxGroup
 
   get valid(): boolean {
     this.#applyRequiredValidity();
-    return this.#members().every((member) => member.validity.valid);
+    return this.#members().every(
+      (member) => !willValidateControl(member) || member.validity.valid,
+    );
   }
 
   checkValidity(): boolean {
@@ -359,7 +362,9 @@ export class OrmoCheckboxGroup
 
   reportValidity(): boolean {
     this.#applyRequiredValidity();
-    const invalid = this.#members().find((member) => !member.validity.valid);
+    const invalid = this.#members().find(
+      (member) => willValidateControl(member) && !member.validity.valid,
+    );
     return invalid ? invalid.reportValidity() : true;
   }
 
@@ -653,7 +658,9 @@ export class OrmoCheckboxGroup
     }
 
     this.#applyRequiredValidity();
-    const invalid = this.#members().find((member) => !member.validity.valid);
+    const invalid = this.#members().find(
+      (member) => willValidateControl(member) && !member.validity.valid,
+    );
     if (!invalid) {
       return;
     }

@@ -2,6 +2,7 @@ import { experimental_AstroContainer } from "astro/container";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import Default from "../fixtures/tooltip/Default.astro";
+import Root from "../../src/components/tooltip/Root.astro";
 import { findOpeningTag } from "./helpers/astro";
 
 describe("Tooltip markup", () => {
@@ -19,11 +20,21 @@ describe("Tooltip markup", () => {
 
     expect(root).toContain('data-delay="400"');
     expect(root).toContain('data-close-delay="100"');
+    expect(root).not.toContain("data-open-on-focus=");
     expect(trigger).not.toContain("aria-describedby=");
     expect(content).toContain('popover="manual"');
     expect(content).toContain('data-side="bottom"');
     expect(content).toContain('data-align="start"');
     expect(content).toContain("--ormo-tooltip-side-offset: 6px");
     expect(content).toContain('data-state="closed"');
+  });
+
+  it('renders data-open-on-focus="always" when requested', async () => {
+    const html = await container.renderToString(Root, {
+      props: { id: "always-tip", openOnFocus: "always" },
+    });
+    const root = findOpeningTag(html, "ormo-tooltip", 'id="always-tip"');
+
+    expect(root).toContain('data-open-on-focus="always"');
   });
 });

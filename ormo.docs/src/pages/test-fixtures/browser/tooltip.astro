@@ -1,4 +1,6 @@
 ---
+import * as Dialog from "@ormo/primitives/dialog";
+import * as Tooltip from "@ormo/primitives/tooltip";
 import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
 import TooltipDemo from "../../../components/demos/Tooltip/TooltipDemo.astro";
 import TooltipDetachedTriggerDemo from "../../../components/demos/Tooltip/TooltipDetachedTriggerDemo.astro";
@@ -15,4 +17,30 @@ import TooltipToolbarDemo from "../../../components/demos/Tooltip/TooltipToolbar
   <div data-tooltip-demo="toolbar"><TooltipToolbarDemo /></div>
   <div data-tooltip-demo="detached"><TooltipDetachedTriggerDemo /></div>
   <div data-tooltip-demo="floating"><TooltipFloatingDemo /></div>
+  <div data-tooltip-demo="focus-and-dialog">
+    <button type="button" data-outside-button>Outside</button>
+    <Tooltip.Root delay={300} closeDelay={50}>
+      <Tooltip.Trigger>Visible focus only</Tooltip.Trigger>
+      <Tooltip.Content>Visible focus tip</Tooltip.Content>
+    </Tooltip.Root>
+    <Tooltip.Root delay={300} closeDelay={50} openOnFocus="always">
+      <Tooltip.Trigger>Always focus</Tooltip.Trigger>
+      <Tooltip.Content>Always focus tip</Tooltip.Content>
+    </Tooltip.Root>
+    <Tooltip.Root delay={300} closeDelay={50}>
+      <Tooltip.Trigger
+        data-ormo-dialog-trigger
+        data-ormo-dialog-for="tooltip-dialog"
+      >
+        Open dialog
+      </Tooltip.Trigger>
+      <Tooltip.Content>Open dialog tip</Tooltip.Content>
+    </Tooltip.Root>
+    <Dialog.Root id="tooltip-dialog">
+      <Dialog.Content>
+        <Dialog.Title>Tooltip dialog</Dialog.Title>
+        <Dialog.Close>Close dialog</Dialog.Close>
+      </Dialog.Content>
+    </Dialog.Root>
+  </div>
 </BrowserFixtureLayout>

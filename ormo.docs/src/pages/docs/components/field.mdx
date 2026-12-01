@@ -165,6 +165,13 @@ All parts forward the relevant native HTML attributes unless noted otherwise.
         "Controls when native validity and a custom validator become visible through Field state and errors.",
     },
     {
+      name: "validationBubble",
+      type: '"native" | "none"',
+      defaultValue: '"native"',
+      description:
+        'Controls whether the browser shows its built-in validation bubble. Set `"none"` to suppress the bubble and focus the first invalid control in DOM order.',
+    },
+    {
       name: "validationDebounceTime",
       type: "number",
       defaultValue: "0",
@@ -225,12 +232,19 @@ All parts forward the relevant native HTML attributes unless noted otherwise.
 
 ### Control
 
-`Field.Control` renders a native `<input>` and remains the form participant. Native input properties, methods, events, constraint validation, form data, and CSS pseudo-classes remain available.
+`Field.Control` renders a native `<input>` by default, or a native `<textarea>` when `as="textarea"` is set, and remains the form participant. Native properties, methods, events, constraint validation, form data, and CSS pseudo-classes remain available.
 
 <PropsTable
   id="field-control-props"
   caption="Field Control properties"
   rows={[
+    {
+      name: "as",
+      type: '"input" | "textarea"',
+      defaultValue: '"input"',
+      description:
+        "Selects the native control element rendered by Field.Control.",
+    },
     {
       name: "id",
       type: "string",
@@ -312,7 +326,7 @@ All parts forward the relevant native HTML attributes unless noted otherwise.
 
 ### Error
 
-`Field.Error` renders `<div role="alert">`. It is hidden until its `match` condition applies, then the runtime includes its id in the owned control or group’s `aria-describedby` value.
+`Field.Error` renders `<div role="alert">`. It is hidden until its `match` condition applies, then the runtime includes its id in the owned control or group’s `aria-describedby` value. Leave `Field.Error` empty to display the control’s live `validationMessage` automatically.
 
 <PropsTable
   id="field-error-props"
@@ -394,6 +408,12 @@ All parts forward the relevant native HTML attributes unless noted otherwise.
       description: "Gets or sets when validation state becomes visible.",
     },
     {
+      name: "validationBubble",
+      type: '"native" | "none"',
+      description:
+        'Gets or sets whether native validation bubbles are shown (`"native"`) or suppressed (`"none"`).',
+    },
+    {
       name: "validationDebounceTime",
       type: "number",
       description:
@@ -406,21 +426,31 @@ All parts forward the relevant native HTML attributes unless noted otherwise.
         "Gets, replaces, or removes the synchronous or asynchronous custom validator. Replacing or removing it aborts pending work and clears its custom validity.",
     },
     {
-      name: "validate()",
-      type: "() => Promise<boolean>",
+      name: "validate(trigger?)",
+      type: '(trigger?: "blur" | "change" | "programmatic" | "submit") => Promise<boolean>',
       description:
         "Runs custom and native validation, updates Field state and errors, and resolves with the combined result.",
+    },
+    {
+      name: "setError(message)",
+      type: "(message: string | null) => void",
+      description:
+        "Sets or clears a custom validity error message directly and updates Field state and auto-populated Field.Error text. User input clears a manual error when no custom validator is attached.",
     },
   ]}
 />
 
+### setFormErrors and validateFieldset
+
+Import `setFormErrors(form, errors)` and `validateFieldset(fieldset)` from `@ormo/primitives/field` to apply a map of server errors by field name (`Record<string, string | null>`) or validate all fields inside a `<fieldset>` in one call.
+
 ### validator
 
-The validator receives `(value, control, context)`. `context.formData` is a `FormData` snapshot or `null` when the control has no associated form, and `context.signal` is aborted when the result becomes stale. A string becomes the control’s native custom validity message; `null` or `undefined` clears it.
+The validator receives `(value, control, context)`. `context.formData` is a `FormData` snapshot or `null` when the control has no associated form, `context.signal` is aborted when the result becomes stale, and `context.trigger` identifies what triggered the check (`"blur"`, `"change"`, `"programmatic"`, or `"submit"`). A string becomes the control’s native custom validity message; `null` or `undefined` clears it.
 
 ### ormo:field-state-change
 
-Fires whenever the derived Field state changes after initial connection. It bubbles across shadow boundaries, cannot be cancelled, and exposes a `FieldState` snapshot as `event.detail.state`.
+Fires whenever the derived Field state changes after initial connection. It bubbles across shadow boundaries, cannot be cancelled, and exposes a `FieldState` snapshot as `event.detail.state` plus `event.detail.trigger` when validation triggered the change.
 
 ### ormo:field-validation-error
 

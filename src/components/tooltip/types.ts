@@ -6,6 +6,7 @@ export type TooltipCloseReason =
 export type TooltipSide = "top" | "right" | "bottom" | "left";
 export type TooltipAlign = "start" | "center" | "end";
 export type TooltipPositioning = "css-anchor" | "floating";
+export type TooltipOpenOnFocus = "visible" | "always";
 
 export interface TooltipRootProps extends HTMLAttributes<"div"> {
   /** Milliseconds to wait before opening on pointer interest. Focus opens immediately. */
@@ -14,6 +15,12 @@ export interface TooltipRootProps extends HTMLAttributes<"div"> {
   closeDelay?: number;
   /** Prevents the tooltip from opening. */
   disabled?: boolean;
+  /**
+   * Controls which focus events open the tooltip.
+   * `"visible"` opens only for keyboard-visible focus (`:focus-visible`).
+   * `"always"` opens on any focus.
+   */
+  openOnFocus?: TooltipOpenOnFocus;
   /**
    * Placement engine. `"floating"` requires
    * `import "@ormo/primitives/tooltip/floating"`.
@@ -49,6 +56,7 @@ export interface OrmoTooltipElement extends HTMLElement {
   closeDelay: number;
   delay: number;
   disabled: boolean;
+  openOnFocus: TooltipOpenOnFocus;
   readonly open: boolean;
   show(): void;
   hide(): void;

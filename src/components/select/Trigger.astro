@@ -1,9 +1,12 @@
 ---
+import { getSelectSsrContext } from "../../internal/select-ssr-context";
 import type { SelectTriggerProps } from "./types";
 
 type Props = SelectTriggerProps;
 
 const attributes: Props = Astro.props;
+const select = getSelectSsrContext();
+const readOnly = select?.readOnly ?? false;
 ---
 
 <button
@@ -12,7 +15,9 @@ const attributes: Props = Astro.props;
   role="combobox"
   aria-haspopup="listbox"
   aria-expanded="false"
+  aria-readonly={readOnly ? "true" : undefined}
   data-ormo-select-trigger
+  data-readonly={readOnly ? "" : undefined}
   data-state="closed"
 >
   <slot />

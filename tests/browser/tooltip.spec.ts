@@ -119,3 +119,78 @@ test("has no accessibility violations when closed or open", async ({
     label: "open tooltip",
   });
 });
+
+test("cancels a pending hover timer on click and does not open on pointer focus", async ({
+  page,
+}) => {
+  const demo = page.locator('[data-tooltip-demo="focus-and-dialog"]');
+  const trigger = demo.getByRole("button", { name: "Visible focus only" });
+  const tooltip = page.getByRole("tooltip", { name: "Visible focus tip" });
+
+  await trigger.hover();
+  await page.waitForTimeout(100);
+  await trigger.click();
+
+  await expect(trigger).toBeFocused();
+  await page.waitForTimeout(450);
+  await expect(tooltip).toBeHidden();
+});
+
+test("respects focus-visible by default and opens on any focus when openOnFocus is always", async ({
+  page,
+}) => {
+  const demo = page.locator('[data-tooltip-demo="focus-and-dialog"]');
+  const outside = demo.getByRole("button", { name: "Outside" });
+  const visibleTrigger = demo.getByRole("button", {
+    name: "Visible focus only",
+  });
+  const alwaysTrigger = demo.getByRole("button", { name: "Always focus" });
+  const visibleTooltip = page.getByRole("tooltip", {
+    name: "Visible focus tip",
+  });
+  const alwaysTooltip = page.getByRole("tooltip", {
+    name: "Always focus tip",
+  });
+
+  // Establish pointer modality so programmatic focus is not focus-visible.
+  await outside.click();
+
+  await visibleTrigger.evaluate((element) => element.focus());
+  await expect(visibleTrigger).toBeFocused();
+  await expect(visibleTooltip).toBeHidden();
+
+  await alwaysTrigger.evaluate((element) => element.focus());
+  await expect(alwaysTrigger).toBeFocused();
+  await expect(alwaysTooltip).toBeVisible();
+
+  // Keyboard Tab returns to visible focus and opens the default tooltip.
+  await page.keyboard.press("Shift+Tab");
+  await expect(visibleTrigger).toBeFocused();
+  await expect(visibleTooltip).toBeVisible();
+});
+
+test("does not flash when a Dialog restores focus to a tooltip trigger", async ({
+  page,
+}) => {
+  const demo = page.locator('[data-tooltip-demo="focus-and-dialog"]');
+  const trigger = demo.getByRole("button", { name: "Open dialog" });
+  const dialog = page.getByRole("dialog", { name: "Tooltip dialog" });
+  const closeButton = dialog.getByRole("button", { name: "Close dialog" });
+  const tooltip = page.getByRole("tooltip", { name: "Open dialog tip" });
+
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await expect(tooltip).toBeHidden();
+
+  await closeButton.click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(tooltip).toBeHidden();
+
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(tooltip).toBeHidden();
+});

@@ -7,6 +7,7 @@ import {
   getTabbableElements,
   isProgrammaticallyFocusable,
   resolveFinalFocus,
+  restoreFocus,
 } from "./focus";
 import { lockModalScroll, unlockModalScroll } from "./modal-scroll-lock";
 import {
@@ -114,9 +115,11 @@ export class OrmoDialog extends HTMLElement {
   #invoker: HTMLElement | undefined;
   #managedContent: HTMLDialogElement | undefined;
   #managedTriggers = new Set<HTMLElement>();
+  #initialised = false;
   #modalOpen = false;
   #observer: MutationObserver | undefined;
   #pendingReason: DialogCloseReason = "programmatic";
+  #pendingRestoreFocusVisible: boolean | undefined;
   #transition = new PopupTransition();
   #triggerSnapshots = new WeakMap<HTMLElement, TriggerSnapshot>();
 
@@ -159,6 +162,36 @@ export class OrmoDialog extends HTMLElement {
       childList: true,
       subtree: true,
     });
+
+    const hasPreUpgradeOpen = Object.prototype.hasOwnProperty.call(
+      this,
+      "open",
+    );
+    let preUpgradeOpen: boolean | undefined;
+    if (hasPreUpgradeOpen) {
+      const own = (this as unknown as { open?: unknown }).open;
+      delete (this as unknown as { open?: unknown }).open;
+      preUpgradeOpen = Boolean(own);
+    }
+
+    if (!this.#initialised) {
+      this.#initialised = true;
+      const content = this.#content;
+      const shouldOpen =
+        preUpgradeOpen ??
+        (this.hasAttribute("data-initial-open") ||
+          Boolean(content?.hasAttribute("open")));
+      if (shouldOpen) {
+        if (content?.open && !this.#modalOpen) {
+          content.removeAttribute("open");
+        }
+        queueMicrotask(() => {
+          if (this.isConnected && !this.open) {
+            this.#showModal("programmatic");
+          }
+        });
+      }
+    }
   }
 
   disconnectedCallback(): void {
@@ -194,6 +227,14 @@ export class OrmoDialog extends HTMLElement {
 
   get open(): boolean {
     return this.#content?.open ?? false;
+  }
+
+  set open(value: boolean) {
+    if (value) {
+      this.showModal();
+    } else {
+      this.close();
+    }
   }
 
   showModal(): void {
@@ -238,6 +279,7 @@ export class OrmoDialog extends HTMLElement {
       open: true,
       reason,
       returnValue: "",
+      trigger: this.#invoker,
     });
   }
 
@@ -488,10 +530,11 @@ export class OrmoDialog extends HTMLElement {
     unlockModalScroll(this.ownerDocument, this);
 
     if (options.restoreFocus && wasOpen) {
-      this.#resolveFinalFocus(content)?.focus();
+      restoreFocus(this.#resolveFinalFocus(content), { focusVisible: false });
     }
     this.#invoker = undefined;
     this.#pendingReason = "programmatic";
+    this.#pendingRestoreFocusVisible = undefined;
 
     if (options.announce && wasOpen) {
       this.#dispatchOpenChange({
@@ -572,6 +615,7 @@ export class OrmoDialog extends HTMLElement {
         return;
       }
       this.#pendingReason = "close";
+      this.#pendingRestoreFocusVisible = event.detail > 0 ? false : undefined;
       this.#beginEndingStyle(content);
       content.close(closeControl.value);
       return;
@@ -603,6 +647,7 @@ export class OrmoDialog extends HTMLElement {
         return;
       }
       this.#pendingReason = "outside";
+      this.#pendingRestoreFocusVisible = false;
       this.#beginEndingStyle(content);
       content.close();
     }
@@ -679,20 +724,24 @@ export class OrmoDialog extends HTMLElement {
 
     this.#modalOpen = false;
     const reason = this.#pendingReason;
+    const focusVisible = this.#pendingRestoreFocusVisible;
     this.#pendingReason = "programmatic";
+    this.#pendingRestoreFocusVisible = undefined;
     if (!content.hasAttribute(endingStyleAttribute)) {
       this.#beginEndingStyle(content);
     }
     this.#setOpenState(false);
     unlockModalScroll(this.ownerDocument, this);
 
-    this.#resolveFinalFocus(content)?.focus();
+    const trigger = this.#invoker;
+    restoreFocus(this.#resolveFinalFocus(content), { focusVisible });
     this.#invoker = undefined;
 
     this.#dispatchOpenChange({
       open: false,
       reason,
       returnValue: content.returnValue,
+      trigger,
     });
   };
 

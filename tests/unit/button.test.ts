@@ -446,4 +446,33 @@ describe("button state controller", () => {
       setButtonState(document.createElement("button"), { disabled: true }),
     ).toThrow("expects an Ormo Button");
   });
+
+  it("toggles disabled state and restores href on link buttons", () => {
+    const link = document.createElement("a");
+    link.href = "/docs";
+    link.setAttribute("data-ormo-button", "");
+    link.setAttribute("data-ormo-button-link", "");
+    document.body.append(link);
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    validateButtons();
+    expect(warn).not.toHaveBeenCalled();
+
+    setButtonState(link, { disabled: true, focusableWhenDisabled: true });
+    expect(link.hasAttribute("href")).toBe(false);
+    expect(link.getAttribute("role")).toBe("link");
+    expect(link.getAttribute("aria-disabled")).toBe("true");
+    expect(link.getAttribute("tabindex")).toBe("0");
+
+    const handleClick = vi.fn();
+    link.addEventListener("click", handleClick);
+    link.click();
+    expect(handleClick).not.toHaveBeenCalled();
+
+    setButtonState(link, { disabled: false });
+    expect(link.getAttribute("href")).toBe("/docs");
+    expect(link.hasAttribute("role")).toBe(false);
+    expect(link.hasAttribute("aria-disabled")).toBe(false);
+    expect(link.hasAttribute("tabindex")).toBe(false);
+  });
 });

@@ -103,4 +103,24 @@ describe("drawer", () => {
     root.hide();
     expect(document.activeElement).toBe(trigger);
   });
+  it("supports initialFocus selector and exposes presence transition hooks", () => {
+    const { root, positioner, trigger } = createDrawer();
+    const content = root.querySelector<HTMLElement>(
+      "[data-ormo-drawer-content]",
+    )!;
+    const secondary = document.createElement("button");
+    secondary.id = "drawer-initial-target";
+    secondary.textContent = "Secondary";
+    content.append(secondary);
+    content.dataset.initialFocus = "#drawer-initial-target";
+
+    trigger.click();
+    expect(root.open).toBe(true);
+    expect(document.activeElement).toBe(secondary);
+    expect(positioner.hasAttribute("data-starting-style")).toBe(true);
+
+    root.hide();
+    expect(root.open).toBe(false);
+    expect(positioner.hasAttribute("data-ending-style")).toBe(true);
+  });
 });

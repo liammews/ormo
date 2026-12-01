@@ -3,14 +3,23 @@ import type { DialogRootProps } from "./types";
 
 type Props = DialogRootProps;
 
-const { disablePointerDismissal = false, ...attributes }: Props = Astro.props;
+const {
+  open,
+  defaultOpen = false,
+  disablePointerDismissal = false,
+  ...attributes
+}: Props = Astro.props;
+const initialOpen = open ?? defaultOpen;
 ---
 
 <ormo-dialog
   {...attributes}
+  data-open-controlled={open !== undefined ? "" : undefined}
+  data-initial-open={initialOpen ? "" : undefined}
   data-disable-pointer-dismissal={disablePointerDismissal || undefined}
   data-ormo-dialog-root
-  data-state="closed"
+  data-state={initialOpen ? "open" : "closed"}
+  data-open={initialOpen ? "" : undefined}
 >
   <slot />
 </ormo-dialog>

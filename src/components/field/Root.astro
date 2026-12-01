@@ -12,6 +12,7 @@ const {
   id,
   validationMode = "onSubmit",
   validationDebounceTime = 0,
+  validationBubble = "native",
   ...attributes
 }: Props = Astro.props;
 
@@ -35,6 +36,7 @@ const content = await renderWithFieldContext(
   data-ormo-field-root
   data-invalid={invalid ? "" : undefined}
   data-validation-mode={validationMode}
+  data-validation-bubble={validationBubble === "none" ? "none" : undefined}
   data-validation-debounce-time={validationDebounceTime > 0
     ? String(validationDebounceTime)
     : undefined}

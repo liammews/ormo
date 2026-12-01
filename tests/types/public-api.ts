@@ -47,6 +47,7 @@ export type PublicComponentContract = [
       | "Root"
       | "Title"
       | "Trigger"
+      | "alertDialogTriggerAttrs"
     >
   >,
   Assert<
@@ -68,7 +69,7 @@ export type PublicComponentContract = [
   Assert<
     Equal<
       Keys<typeof Breadcrumbs>,
-      "Item" | "Link" | "List" | "Page" | "Root" | "Separator"
+      "Item" | "Link" | "List" | "Page" | "Root" | "Separator" | "Text"
     >
   >,
   Assert<Equal<Keys<typeof Button>, "Button" | "setButtonState">>,
@@ -94,22 +95,40 @@ export type PublicComponentContract = [
   Assert<
     Equal<
       Keys<typeof Dialog>,
-      "Close" | "Content" | "Description" | "Root" | "Title" | "Trigger"
+      | "Close"
+      | "Content"
+      | "Description"
+      | "Root"
+      | "Title"
+      | "Trigger"
+      | "dialogTriggerAttrs"
     >
   >,
   Assert<
     Equal<
       Keys<typeof Field>,
-      "Control" | "Description" | "Error" | "Label" | "Root"
+      | "Control"
+      | "Description"
+      | "Error"
+      | "Label"
+      | "Root"
+      | "setFormErrors"
+      | "validateFieldset"
     >
   >,
-  Assert<Equal<Keys<typeof Fieldset>, "Legend" | "Root">>,
+  Assert<Equal<Keys<typeof Fieldset>, "Legend" | "Root" | "validateFieldset">>,
   Assert<Equal<Keys<typeof Input>, "Input">>,
   Assert<Equal<Keys<typeof PasswordField>, "Input" | "Root" | "Toggle">>,
   Assert<
     Equal<
       Keys<typeof Popover>,
-      "Close" | "Content" | "Description" | "Root" | "Title" | "Trigger"
+      | "Close"
+      | "Content"
+      | "Description"
+      | "Root"
+      | "Title"
+      | "Trigger"
+      | "popoverTriggerAttrs"
     >
   >,
   Assert<Equal<Keys<typeof Radio>, "Radio" | "RadioIndicator">>,
@@ -132,6 +151,13 @@ export type PublicComponentContract = [
   >,
   Assert<Equal<Keys<typeof Separator>, "Separator">>,
   Assert<Equal<Keys<typeof Switch>, "Root" | "Thumb">>,
-  Assert<Equal<Keys<typeof Tabs>, "List" | "Panel" | "Root" | "Tab">>,
-  Assert<Equal<Keys<typeof Tooltip>, "Content" | "Root" | "Trigger">>,
+  Assert<
+    Equal<Keys<typeof Tabs>, "Indicator" | "List" | "Panel" | "Root" | "Tab">
+  >,
+  Assert<
+    Equal<
+      Keys<typeof Tooltip>,
+      "Content" | "Root" | "Trigger" | "tooltipTriggerAttrs"
+    >
+  >,
 ];

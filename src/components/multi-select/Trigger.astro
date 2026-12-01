@@ -1,9 +1,13 @@
 ---
+import { getMultiSelectSsrContext } from "../../internal/multi-select-ssr-context";
 import type { MultiSelectTriggerProps } from "./types";
 
 type Props = MultiSelectTriggerProps;
 
 const attributes: Props = Astro.props;
+const select = getMultiSelectSsrContext();
+const readOnly = select?.readOnly ?? false;
+const count = select?.defaultValue.length ?? 0;
 ---
 
 <button
@@ -12,6 +16,9 @@ const attributes: Props = Astro.props;
   aria-haspopup="listbox"
   aria-expanded="false"
   data-ormo-multi-select-trigger
+  data-readonly={readOnly ? "" : undefined}
+  data-count={select ? String(count) : undefined}
+  data-has-value={count ? "" : undefined}
   data-state="closed"
 >
   <slot />

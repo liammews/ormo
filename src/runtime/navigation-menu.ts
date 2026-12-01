@@ -1,4 +1,5 @@
 import { moveCollectionItem } from "./collection-navigation";
+import { PopupTransition } from "./popup-transition";
 import type {
   NavigationMenuAlign,
   NavigationMenuSide,
@@ -129,6 +130,7 @@ export class OrmoNavigationMenu extends HTMLElement {
   #openTimer: ReturnType<typeof setTimeout> | undefined;
   #closeTimer: ReturnType<typeof setTimeout> | undefined;
   #value: string | null = null;
+  #transitions = new Map<HTMLElement, PopupTransition>();
   #positionerCleanup: NavigationMenuPositionerCleanup | undefined;
   #floatingContent: HTMLElement | undefined;
   #floatingStyleSnapshot: FloatingStyleSnapshot | undefined;
@@ -173,6 +175,10 @@ export class OrmoNavigationMenu extends HTMLElement {
     this.#controller?.abort();
     this.#observer?.disconnect();
     this.#clearTimers();
+    for (const transition of this.#transitions.values()) {
+      transition.clear();
+    }
+    this.#transitions.clear();
     this.#stopPositioner();
   }
 
@@ -257,10 +263,27 @@ export class OrmoNavigationMenu extends HTMLElement {
         trigger.setAttribute("aria-expanded", String(open));
         trigger.dataset.state = open ? "open" : "closed";
         trigger.toggleAttribute("data-open", open);
+        const wasOpen = content.hasAttribute("data-open");
         content.hidden = !open;
         content.toggleAttribute("inert", !open);
         content.dataset.state = open ? "open" : "closed";
         content.toggleAttribute("data-open", open);
+        if (wasOpen !== open) {
+          let transition = this.#transitions.get(content);
+          if (!transition) {
+            transition = new PopupTransition();
+            this.#transitions.set(content, transition);
+          }
+          if (open) {
+            transition.beginOpening(content, () =>
+              content.hasAttribute("data-open"),
+            );
+          } else {
+            transition.beginClosing(content, () =>
+              content.hasAttribute("data-open"),
+            );
+          }
+        }
       }
       for (const indicator of item.querySelectorAll<HTMLElement>(
         indicatorSelector,

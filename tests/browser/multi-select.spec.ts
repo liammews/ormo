@@ -174,6 +174,58 @@ test("supports disabled and native modes and optional floating placement", async
   );
 });
 
+test("supports count format, count hooks, clear hover, and readOnly submission", async ({
+  page,
+}) => {
+  const demo = page.locator('[data-multi-select-demo="count-readonly"]');
+  const countRoot = demo.locator("#count-countries");
+  const countTrigger = demo.getByRole("button", {
+    name: "Count countries",
+    exact: true,
+  });
+  const countClear = demo.getByRole("button", {
+    name: "Clear count countries",
+  });
+
+  await expect(countRoot).toHaveAttribute("data-count", "2");
+  await expect(countRoot).toHaveAttribute("data-has-value", "");
+  await expect(countTrigger).toContainText("2 picked");
+
+  await countClear.hover();
+  await expect(countRoot).toHaveAttribute("data-clear-hovered", "");
+  await expect(countTrigger).toHaveAttribute("data-clear-hovered", "");
+
+  await countClear.click();
+  await expect(countRoot).toHaveAttribute("data-count", "0");
+  await expect(countRoot).not.toHaveAttribute("data-has-value", "");
+  await expect(countTrigger).toContainText("None selected");
+
+  const lockedForm = demo.locator("[data-multi-select-readonly-form]");
+  const lockedRoot = lockedForm.locator("#readonly-countries");
+  const lockedTrigger = lockedForm.getByRole("button", {
+    name: "Locked countries",
+    exact: true,
+  });
+  const lockedClear = lockedForm.getByRole("button", {
+    name: "Clear locked countries",
+  });
+
+  await expect(lockedRoot).toHaveAttribute("data-readonly", "");
+  await expect(lockedTrigger).toHaveAttribute("data-readonly", "");
+  await expect(
+    lockedForm.locator("[data-ormo-multi-select-content]"),
+  ).toHaveAttribute("aria-readonly", "true");
+  await expect(lockedTrigger).toBeEnabled();
+  await expect(lockedClear).toBeDisabled();
+
+  await lockedTrigger.click();
+  await expect(lockedForm.getByRole("listbox")).toBeHidden();
+  await lockedForm
+    .getByRole("button", { name: "Submit locked countries" })
+    .click();
+  await expect(lockedForm.locator("output")).toHaveText("fr, gb");
+});
+
 test("has no automatic accessibility violations when closed or open", async ({
   page,
 }) => {

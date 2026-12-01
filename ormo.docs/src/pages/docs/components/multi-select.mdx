@@ -121,6 +121,13 @@ Renders `<ormo-multi-select>` with a native `<select multiple>` form control. Wi
       description: "Disables user interaction and form submission.",
     },
     {
+      name: "readOnly",
+      type: "boolean",
+      defaultValue: "false",
+      description:
+        "Blocks user selection and clearing in custom mode while keeping the trigger focusable and values submittable.",
+    },
+    {
       name: "required",
       type: "boolean",
       defaultValue: "false",
@@ -157,7 +164,7 @@ Renders a button with `aria-haspopup="listbox"`. Opens the list and moves focus 
 
 ### Value
 
-Renders a span with selected item labels, joined by a comma and space. `placeholder` (`string`) supplies the text when no item is selected. Accepts `class` and `style`.
+Renders a span with selected item labels joined by a comma and space, or a formatted count when `format="count"` is set (`countLabel` defaults to `"{count} selected"`). `placeholder` (`string`) supplies the text when no item is selected. Accepts `class` and `style`.
 
 ### Icon
 
@@ -366,6 +373,8 @@ The button opens a multiple-selection listbox. Focus moves to the listbox; `aria
 
 The primitive ships no layout or brand styles. Pass `class` and `style` to each part. Add a visible focus style for the listbox and a highlight style for its active option. The demo CSS gives one example.
 
+Content starts with the browser's default popover styles for border, padding, colour, background, overflow and margin. Any consumer rule overrides them, including rules in cascade layers such as Tailwind utilities, so `!important` is not necessary. The runtime CSS owns placement: `position`, `inset`, `position-anchor`, `position-area`, `position-try-fallbacks` and the margin on the side that faces the trigger. Use `side`, `align` and `sideOffset` to change placement.
+
 <PropsTable
   id="multi-select-styling"
   caption="MultiSelect styling hooks"
@@ -375,6 +384,33 @@ The primitive ships no layout or brand styles. Pass `class` and `style` to each 
       name: "data-state",
       type: '"open" | "closed"',
       description: "Open state on Root, Trigger and Content.",
+    },
+    {
+      name: "data-count",
+      type: "string",
+      description: "Current selected item count on Root, Trigger and Value.",
+    },
+    {
+      name: "data-has-value",
+      type: "Present or absent",
+      description:
+        "Present on Root, Trigger and Value when at least one item is selected.",
+    },
+    {
+      name: "data-clear-hovered",
+      type: "Present or absent",
+      description:
+        "Present on Root and Trigger while pointer hover or focus is on MultiSelect.Clear.",
+    },
+    {
+      name: "data-readonly",
+      type: "Present or absent",
+      description: "Present on Root and Trigger while readOnly is true.",
+    },
+    {
+      name: "data-starting-style / data-ending-style",
+      type: "Present or absent",
+      description: "Present on Content during enter and exit transitions.",
     },
     {
       name: "data-selected",

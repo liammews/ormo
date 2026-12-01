@@ -1,0 +1,19 @@
+---
+import { getTabsSsrContext } from "../../internal/tabs-ssr-context";
+import type { TabsIndicatorProps } from "./types";
+
+type Props = TabsIndicatorProps;
+
+const attributes: Props = Astro.props;
+const tabs = getTabsSsrContext();
+const orientation = tabs?.orientation ?? "horizontal";
+---
+
+<span
+  {...attributes}
+  aria-hidden="true"
+  data-ormo-tabs-indicator
+  data-orientation={orientation}
+>
+  <slot />
+</span>

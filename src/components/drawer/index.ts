@@ -16,4 +16,6 @@ export { default as Root } from "./Root.astro";
 export { default as Title } from "./Title.astro";
 // @ts-ignore -- Astro source modules are resolved by Astro's compiler.
 export { default as Trigger } from "./Trigger.astro";
+export { drawerTriggerAttrs } from "./helpers";
+export type { DrawerTriggerAttrs } from "./helpers";
 export type * from "./types";

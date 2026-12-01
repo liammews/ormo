@@ -22,6 +22,9 @@ export type DrawerPositionerProps = Omit<
   "open" | "role"
 >;
 export type DrawerContentProps = HTMLAttributes<"div"> & {
+  /** CSS selector for an explicit initial focus destination when opened. */
+  initialFocus?: string;
+  /** CSS selector for an explicit focus-restoration destination when closed. */
   finalFocus?: string;
 };
 export interface DrawerTitleProps extends HTMLAttributes<"h2"> {

@@ -26,6 +26,7 @@ export type SelectCustomRootProps = SelectRootBaseProps &
   Omit<HTMLAttributes<"div">, "value"> & {
     native?: false;
     positioning?: SelectPositioning;
+    readOnly?: boolean;
   };
 
 export type SelectRootProps = SelectNativeRootProps | SelectCustomRootProps;
@@ -98,6 +99,7 @@ export type SelectOpenChangeEvent = CustomEvent<SelectOpenChangeDetail>;
 export interface OrmoSelectElement extends HTMLElement {
   value: string;
   disabled: boolean;
+  readOnly: boolean;
   readonly open: boolean;
   show(): void;
   hide(): void;

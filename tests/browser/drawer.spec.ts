@@ -85,6 +85,33 @@ test("preserves modal state and focus after a queued close event", async ({
     "data-ormo-scroll-locked",
   );
 });
+test("supports drawerTriggerAttrs, initialFocus, and transition hooks", async ({
+  page,
+}) => {
+  const demo = page.locator("[data-drawer-enhanced]");
+  const trigger = demo.getByRole("button", { name: "Open focus drawer" });
+  const root = demo.locator("#focus-drawer");
+  const positioner = root.locator("[data-ormo-drawer-positioner]");
+  const searchInput = demo.getByLabel("Search query");
+
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await trigger.click();
+
+  await expect(root).toHaveAttribute("data-state", "open");
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(searchInput).toBeFocused();
+
+  await expectNoAxeViolations(page, {
+    include: "[data-drawer-enhanced]",
+    label: "open enhanced drawer",
+  });
+
+  await demo.getByRole("button", { name: "Close search drawer" }).click();
+  await expect(positioner).toBeHidden();
+  await expect(root).toHaveAttribute("data-state", "closed");
+  await expect(trigger).toBeFocused();
+});
+
 test("has no detectable accessibility violations", async ({ page }) => {
   await expectNoAxeViolations(page, {
     include: "[data-drawer-demo]",

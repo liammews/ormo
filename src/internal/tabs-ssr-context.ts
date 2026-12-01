@@ -12,6 +12,7 @@ export interface TabsSsrContext {
   defaultValue: string | undefined;
   orientation: TabsOrientation;
   disabled: boolean;
+  hiddenUntilFound?: boolean;
   /** Mutable: resolved selected value after tab registration. */
   selectedValue: string | null;
   rootId: string;

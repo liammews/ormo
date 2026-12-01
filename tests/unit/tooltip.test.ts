@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   OrmoTooltipElement,
   TooltipOpenChangeEvent,
+  TooltipOpenOnFocus,
 } from "../../src/components/tooltip/types";
+import { restoreFocus } from "../../src/runtime/focus";
 import "../../src/runtime/tooltip";
 
 interface TooltipParts {
@@ -65,6 +67,7 @@ function createTooltip(options?: {
   delay?: number;
   closeDelay?: number;
   disabled?: boolean;
+  openOnFocus?: TooltipOpenOnFocus;
   positioning?: "floating";
   contentHtml?: string;
 }): TooltipParts {
@@ -73,6 +76,9 @@ function createTooltip(options?: {
   root.setAttribute("data-close-delay", String(options?.closeDelay ?? 100));
   if (options?.disabled) {
     root.setAttribute("data-disabled", "");
+  }
+  if (options?.openOnFocus === "always") {
+    root.setAttribute("data-open-on-focus", "always");
   }
   if (options?.positioning === "floating") {
     root.setAttribute("data-positioning", "floating");
@@ -377,16 +383,93 @@ describe("tooltip", () => {
     expect(content.getAttribute("data-ormo-tooltip-positioning")).toBeNull();
   });
 
-  it("exposes delay and disabled on the DOM API", () => {
+  it("exposes delay, openOnFocus and disabled on the DOM API", () => {
     const { root } = createTooltip({ delay: 400, closeDelay: 50 });
 
     expect(root.delay).toBe(400);
     expect(root.closeDelay).toBe(50);
     expect(root.disabled).toBe(false);
+    expect(root.openOnFocus).toBe("visible");
+
+    root.openOnFocus = "always";
+    expect(root.getAttribute("data-open-on-focus")).toBe("always");
+    expect(root.openOnFocus).toBe("always");
+
+    root.openOnFocus = "visible";
+    expect(root.hasAttribute("data-open-on-focus")).toBe(false);
+    expect(root.openOnFocus).toBe("visible");
 
     root.disabled = true;
     expect(root.hasAttribute("data-disabled")).toBe(true);
     root.show();
     expect(root.open).toBe(false);
+  });
+
+  it("opens on focus only when focus-visible unless openOnFocus is always", () => {
+    const { root, trigger } = createTooltip({ delay: 700, closeDelay: 100 });
+    const nativeMatches = trigger.matches.bind(trigger);
+    vi.spyOn(trigger, "matches").mockImplementation((selector: string) =>
+      selector === ":focus-visible" ? false : nativeMatches(selector),
+    );
+
+    trigger.focus();
+    expect(root.open).toBe(false);
+
+    // Non-visible focus must not keep a hover-opened tooltip stuck open.
+    pointerOver(trigger);
+    vi.advanceTimersByTime(700);
+    expect(root.open).toBe(true);
+    pointerOut(trigger, null);
+    vi.advanceTimersByTime(100);
+    expect(root.open).toBe(false);
+
+    trigger.blur();
+    root.openOnFocus = "always";
+    trigger.focus();
+    expect(root.open).toBe(true);
+  });
+
+  it("does not open during restored focus unless openOnFocus is always", () => {
+    const { root, trigger } = createTooltip({ delay: 700 });
+    const focusSpy = vi.spyOn(trigger, "focus");
+
+    restoreFocus(trigger, { focusVisible: false });
+    expect(document.activeElement).toBe(trigger);
+    expect(root.open).toBe(false);
+    expect(focusSpy).toHaveBeenCalledWith({ focusVisible: false });
+
+    trigger.blur();
+    root.openOnFocus = "always";
+    restoreFocus(trigger);
+    expect(root.open).toBe(true);
+  });
+
+  it("cancels a pending hover open timer when the trigger is pressed or clicked while closed", () => {
+    const { root, trigger } = createTooltip({ delay: 700, closeDelay: 0 });
+
+    pointerOver(trigger);
+    vi.advanceTimersByTime(300);
+    expect(root.open).toBe(false);
+
+    trigger.dispatchEvent(
+      new Event("pointerdown", { bubbles: true, composed: true }),
+    );
+    vi.advanceTimersByTime(1000);
+    expect(root.open).toBe(false);
+
+    pointerOut(trigger, null);
+    pointerOver(trigger);
+    vi.advanceTimersByTime(300);
+    trigger.click();
+    vi.advanceTimersByTime(1000);
+    expect(root.open).toBe(false);
+
+    pointerOut(trigger, null);
+    if (document.activeElement === trigger) {
+      trigger.blur();
+    }
+    pointerOver(trigger);
+    vi.advanceTimersByTime(700);
+    expect(root.open).toBe(true);
   });
 });

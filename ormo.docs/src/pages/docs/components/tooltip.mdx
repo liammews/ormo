@@ -158,6 +158,13 @@ The custom element can show and hide a tooltip for framework-independent integra
       description: "Prevents Content from opening.",
     },
     {
+      name: "openOnFocus",
+      type: '"visible" | "always"',
+      defaultValue: '"visible"',
+      description:
+        'Opens only on keyboard-visible focus (`:focus-visible`) by default, or on any focus with `"always"`.',
+    },
+    {
       name: "positioning",
       type: '"css-anchor" | "floating"',
       defaultValue: '"css-anchor"',
@@ -209,7 +216,7 @@ The custom element can show and hide a tooltip for framework-independent integra
 
 ## JavaScript API
 
-The `<ormo-tooltip>` element exposes `delay`, `closeDelay`, `disabled`, readonly `open`, and `show()` and `hide()`. `ormo:tooltip-open-change` bubbles with `{ open, reason }`.
+The `<ormo-tooltip>` element exposes `delay`, `closeDelay`, `disabled`, `openOnFocus`, readonly `open`, and `show()` and `hide()`. `ormo:tooltip-open-change` bubbles with `{ open, reason }`.
 
 <CodeBlock lang="js" code={`tooltip.addEventListener("ormo:tooltip-open-change", (event) => {
   console.log(event.detail.open, event.detail.reason);
@@ -232,7 +239,7 @@ Content uses `role="tooltip"` and is referenced from the trigger with `aria-desc
       name: "Tab / Shift + Tab",
       type: "Focus",
       description:
-        "Opening follows focus on the trigger; moving focus away closes Content.",
+        "Keyboard-visible focus opens Content immediately; moving focus away closes Content. Pressing the trigger cancels pending hover delays and dismisses Content.",
     },
     {
       name: "Escape",

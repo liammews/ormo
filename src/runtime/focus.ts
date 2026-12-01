@@ -142,6 +142,47 @@ export function resolveFinalFocus(options: {
     : undefined;
 }
 
+const restoringFocusKey = Symbol.for("ormo.restoringFocusElement");
+
+interface FocusVisibleOptions extends FocusOptions {
+  focusVisible?: boolean;
+}
+
+type FocusGlobalRegistry = typeof globalThis & {
+  [restoringFocusKey]?: Element;
+};
+
+export function isRestoringFocus(element: Element): boolean {
+  return (globalThis as FocusGlobalRegistry)[restoringFocusKey] === element;
+}
+
+export function restoreFocus(
+  target: HTMLElement | undefined,
+  options?: { focusVisible?: boolean | undefined },
+): void {
+  if (!target) {
+    return;
+  }
+
+  const registry = globalThis as FocusGlobalRegistry;
+  const previous = registry[restoringFocusKey];
+  registry[restoringFocusKey] = target;
+  try {
+    if (options?.focusVisible === false) {
+      const focusOptions: FocusVisibleOptions = { focusVisible: false };
+      target.focus(focusOptions);
+    } else {
+      target.focus();
+    }
+  } finally {
+    if (previous === undefined) {
+      delete registry[restoringFocusKey];
+    } else {
+      registry[restoringFocusKey] = previous;
+    }
+  }
+}
+
 export function isTabbable(element: HTMLElement): boolean {
   return (
     isProgrammaticallyFocusable(element) &&

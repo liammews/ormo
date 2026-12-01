@@ -1,4 +1,5 @@
 ---
+import * as Field from "@ormo/primitives/field";
 import FieldDemo from "../../../components/demos/Field/FieldDemo.astro";
 import FieldDisabledDemo from "../../../components/demos/Field/FieldDisabledDemo.astro";
 import FieldErrorDemo from "../../../components/demos/Field/FieldErrorDemo.astro";
@@ -12,4 +13,33 @@ import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
   </form>
   <div data-field-error-demo><FieldErrorDemo /></div>
   <div data-field-disabled-demo><FieldDisabledDemo /></div>
+  <form data-field-disabled-fieldset-demo>
+    <fieldset disabled data-barred-fieldset>
+      <legend>Optional section</legend>
+      <Field.Root id="barred-field">
+        <Field.Label>Optional note</Field.Label>
+        <Field.Control name="note" required />
+        <Field.Error>Optional note is required.</Field.Error>
+      </Field.Root>
+    </fieldset>
+    <Field.Root id="active-field">
+      <Field.Label>Project name</Field.Label>
+      <Field.Control name="project" required />
+      <Field.Error>Enter a project name.</Field.Error>
+    </Field.Root>
+    <button type="submit">Submit barred form</button>
+  </form>
+  <form data-field-custom-bubble-demo>
+    <Field.Root id="summary-field" validationBubble="none">
+      <Field.Label>Summary</Field.Label>
+      <textarea id="custom-summary" name="summary" required></textarea>
+      <Field.Error>Enter a summary.</Field.Error>
+    </Field.Root>
+    <Field.Root id="website-field" validationBubble="none">
+      <Field.Label>Website</Field.Label>
+      <Field.Control name="website" type="url" required />
+      <Field.Error>Enter a valid URL.</Field.Error>
+    </Field.Root>
+    <button type="submit">Submit custom bubble form</button>
+  </form>
 </BrowserFixtureLayout>

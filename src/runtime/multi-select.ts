@@ -8,7 +8,10 @@ import type {
   MultiSelectValueChangeDetail,
 } from "../components/multi-select/types";
 import { moveCollectionItem } from "./collection-navigation";
+import { restoreFocus } from "./focus";
+import { endingStyleAttribute, PopupTransition } from "./popup-transition";
 import { Typeahead } from "./typeahead";
+import { ensureUniqueId } from "./unique-id";
 import "./multi-select.css";
 
 const tagName = "ormo-multi-select";
@@ -182,6 +185,7 @@ export class OrmoMultiSelect extends HTMLElement {
   #observer: MutationObserver | undefined;
   #resetTimer: ReturnType<typeof setTimeout> | undefined;
   #activeItem: HTMLElement | undefined;
+  #transition = new PopupTransition();
   #typeahead = new Typeahead();
   #pendingOpenReason: MultiSelectOpenChangeReason = "programmatic";
   #positionerCleanup: MultiSelectPositionerCleanup | undefined;
@@ -194,6 +198,9 @@ export class OrmoMultiSelect extends HTMLElement {
       "data-enhanced",
       "data-state",
       "data-open",
+      "data-count",
+      "data-has-value",
+      "data-clear-hovered",
     ]);
     this.#controller?.abort();
     this.#controller = new AbortController();
@@ -206,6 +213,18 @@ export class OrmoMultiSelect extends HTMLElement {
       signal: this.#controller.signal,
     });
     this.addEventListener("pointermove", this.#handlePointerMove, {
+      signal: this.#controller.signal,
+    });
+    this.addEventListener("pointerover", this.#handleClearHover, {
+      signal: this.#controller.signal,
+    });
+    this.addEventListener("pointerout", this.#handleClearHover, {
+      signal: this.#controller.signal,
+    });
+    this.addEventListener("focusin", this.#handleClearHover, {
+      signal: this.#controller.signal,
+    });
+    this.addEventListener("focusout", this.#handleClearHover, {
       signal: this.#controller.signal,
     });
     this.addEventListener("toggle", this.#handleToggle, {
@@ -267,12 +286,14 @@ export class OrmoMultiSelect extends HTMLElement {
         "data-value",
         "data-text-value",
         "data-disabled",
+        "data-readonly",
         "required",
       ],
     });
   }
 
   disconnectedCallback(): void {
+    this.#transition.clear();
     this.#hide("programmatic");
     this.#controller?.abort();
     this.#controller = undefined;
@@ -301,6 +322,15 @@ export class OrmoMultiSelect extends HTMLElement {
 
   set disabled(value: boolean) {
     this.toggleAttribute("data-disabled", Boolean(value));
+    this.#prepare();
+  }
+
+  get readOnly(): boolean {
+    return this.hasAttribute("data-readonly");
+  }
+
+  set readOnly(value: boolean) {
+    this.toggleAttribute("data-readonly", Boolean(value));
     this.#prepare();
   }
 
@@ -367,9 +397,13 @@ export class OrmoMultiSelect extends HTMLElement {
       "aria-invalid",
       "disabled",
       "data-disabled",
+      "data-readonly",
       "data-state",
       "data-open",
       "data-placeholder",
+      "data-count",
+      "data-has-value",
+      "data-clear-hovered",
       "style",
     ]);
     this.#snapshotAttributes(content, [
@@ -378,8 +412,10 @@ export class OrmoMultiSelect extends HTMLElement {
       "aria-required",
       "aria-activedescendant",
       "aria-invalid",
+      "aria-readonly",
       "hidden",
       "data-disabled",
+      "data-readonly",
       "data-state",
       "data-open",
       "data-ormo-multi-select-positioning",
@@ -404,7 +440,11 @@ export class OrmoMultiSelect extends HTMLElement {
     }
     const valuePart = owned<HTMLElement>(this, valueSelector);
     if (valuePart) {
-      this.#snapshotAttributes(valuePart, ["data-placeholder"]);
+      this.#snapshotAttributes(valuePart, [
+        "data-placeholder",
+        "data-count",
+        "data-has-value",
+      ]);
       if (!this.#authoredValueNodes.has(valuePart)) {
         this.#authoredValueNodes.set(
           valuePart,
@@ -413,11 +453,10 @@ export class OrmoMultiSelect extends HTMLElement {
       }
     }
 
-    const baseId = this.id || `ormo-multi-select-${++generatedId}`;
-    if (!this.id) this.id = baseId;
-    if (!control.id) control.id = `${baseId}-control`;
-    if (!trigger.id) trigger.id = `${baseId}-trigger`;
-    if (!content.id) content.id = `${baseId}-content`;
+    const baseId = ensureUniqueId(this, `ormo-multi-select-${++generatedId}`);
+    ensureUniqueId(control, `${baseId}-control`);
+    ensureUniqueId(trigger, `${baseId}-trigger`);
+    ensureUniqueId(content, `${baseId}-content`);
 
     trigger.setAttribute("aria-controls", content.id);
     // Treat trigger presses as inside the popover for native light dismissal.
@@ -447,18 +486,24 @@ export class OrmoMultiSelect extends HTMLElement {
     }
 
     const disabled = this.disabled;
-    if (disabled) this.#hide("programmatic");
+    const readOnly = this.readOnly;
+    if (disabled || readOnly) this.#hide("programmatic");
+    if (readOnly) trigger.removeAttribute("popovertarget");
     control.disabled = disabled;
     trigger.disabled = disabled;
     trigger.toggleAttribute("data-disabled", disabled);
+    trigger.toggleAttribute("data-readonly", readOnly);
     content.toggleAttribute("data-disabled", disabled);
+    content.toggleAttribute("data-readonly", readOnly);
+    if (readOnly) content.setAttribute("aria-readonly", "true");
+    else content.removeAttribute("aria-readonly");
 
     const anchorName = `--${baseId}-anchor`;
     trigger.style.setProperty("anchor-name", anchorName);
     content.style.setProperty("--ormo-multi-select-anchor", anchorName);
 
     for (const [index, item] of this.#items.entries()) {
-      if (!item.id) item.id = `${baseId}-item-${index + 1}`;
+      ensureUniqueId(item, `${baseId}-item-${index + 1}`);
     }
 
     control.tabIndex = -1;
@@ -559,14 +604,28 @@ export class OrmoMultiSelect extends HTMLElement {
         isItemDisabled(item) ? "true" : "false",
       );
     }
+    const count = selected.length;
+    const countText = String(count);
+    const hasValue = count > 0;
+    this.setAttribute("data-count", countText);
+    this.toggleAttribute("data-has-value", hasValue);
     if (valuePart) {
-      const text = selected.length
-        ? selected.map(itemText).join(", ")
+      const text = hasValue
+        ? valuePart.dataset.format === "count"
+          ? (valuePart.dataset.countLabel ?? "{count} selected").replace(
+              "{count}",
+              countText,
+            )
+          : selected.map(itemText).join(", ")
         : (valuePart.dataset.placeholderText ?? "");
       if (valuePart.textContent !== text) valuePart.textContent = text;
-      valuePart.toggleAttribute("data-placeholder", !selected.length);
+      valuePart.toggleAttribute("data-placeholder", !hasValue);
+      valuePart.setAttribute("data-count", countText);
+      valuePart.toggleAttribute("data-has-value", hasValue);
     }
-    this.#trigger?.toggleAttribute("data-placeholder", !selected.length);
+    this.#trigger?.toggleAttribute("data-placeholder", !hasValue);
+    this.#trigger?.setAttribute("data-count", countText);
+    this.#trigger?.toggleAttribute("data-has-value", hasValue);
     if (this.#control?.validity.valid) {
       this.#trigger?.removeAttribute("aria-invalid");
       this.#content?.removeAttribute("aria-invalid");
@@ -575,9 +634,13 @@ export class OrmoMultiSelect extends HTMLElement {
       clear.disabled =
         clear.hasAttribute("data-item-disabled") ||
         this.disabled ||
+        this.readOnly ||
         !value.length;
       clear.hidden = !value.length;
       clear.toggleAttribute("data-disabled", clear.disabled);
+    }
+    if (!hasValue || this.disabled || this.readOnly) {
+      this.#setClearHovered(false);
     }
   }
 
@@ -669,7 +732,7 @@ export class OrmoMultiSelect extends HTMLElement {
   }
 
   #show(reason: MultiSelectOpenChangeReason): void {
-    if (this.disabled || this.open) return;
+    if (this.disabled || this.readOnly || this.open) return;
     const content = this.#content;
     if (!content) return;
     this.#pendingOpenReason = reason;
@@ -680,6 +743,7 @@ export class OrmoMultiSelect extends HTMLElement {
       selected && !isItemDisabled(selected) ? selected : undefined,
     );
     this.#measureTrigger();
+    this.#transition.beginOpening(content, () => this.open);
     try {
       content.showPopover();
       this.#synchronizeOpen(true, reason);
@@ -695,6 +759,7 @@ export class OrmoMultiSelect extends HTMLElement {
     const content = this.#content;
     if (!content) return;
     this.#pendingOpenReason = reason;
+    this.#transition.beginClosing(content, () => this.open);
     try {
       content.hidePopover();
       this.#synchronizeOpen(false, reason);
@@ -780,7 +845,7 @@ export class OrmoMultiSelect extends HTMLElement {
   }
 
   #selectItem(item: HTMLElement): void {
-    if (this.disabled || isItemDisabled(item)) return;
+    if (this.disabled || this.readOnly || isItemDisabled(item)) return;
     const value = itemValue(item);
     const selected = this.value;
     this.#setValue(
@@ -816,10 +881,12 @@ export class OrmoMultiSelect extends HTMLElement {
     if (target.closest(triggerSelector)) {
       // The runtime handles activation; do not also run the native toggle.
       event.preventDefault();
+      if (this.readOnly) return;
       if (this.open) this.#hide("trigger");
       else this.#show("trigger");
       return;
     }
+    if (this.readOnly) return;
     if (target.closest(clearSelector)) {
       const clear = target.closest<HTMLButtonElement>(clearSelector);
       if (clear?.disabled) return;
@@ -834,7 +901,8 @@ export class OrmoMultiSelect extends HTMLElement {
   #handleKeyDown = (event: KeyboardEvent): void => {
     if (
       (event.target !== this.#trigger && event.target !== this.#content) ||
-      this.disabled
+      this.disabled ||
+      this.readOnly
     )
       return;
 
@@ -864,11 +932,11 @@ export class OrmoMultiSelect extends HTMLElement {
       event.preventDefault();
       event.stopPropagation();
       this.#hide("escape");
-      this.#trigger?.focus();
+      restoreFocus(this.#trigger);
       return;
     }
     if (event.key === "Tab" && this.open) {
-      this.#trigger?.focus();
+      restoreFocus(this.#trigger);
       this.#hide("tab");
       return;
     }
@@ -886,6 +954,10 @@ export class OrmoMultiSelect extends HTMLElement {
   #handleToggle = (event: Event): void => {
     if (event.target !== this.#content) return;
     const open = this.open;
+    const content = this.#content;
+    if (!open && content && !content.hasAttribute(endingStyleAttribute)) {
+      this.#transition.beginClosing(content, () => this.open);
+    }
     // Native light dismissal must not steal focus from the clicked control.
     this.#synchronizeOpen(open, this.#pendingOpenReason);
     this.#pendingOpenReason = open ? "outside" : "programmatic";
@@ -929,6 +1001,32 @@ export class OrmoMultiSelect extends HTMLElement {
       this.#resetTimer = undefined;
       if (this.isConnected && !event.defaultPrevented) this.#synchronizeValue();
     }, 0);
+  };
+
+  #setClearHovered(hovered: boolean): void {
+    this.toggleAttribute("data-clear-hovered", hovered);
+    this.#trigger?.toggleAttribute("data-clear-hovered", hovered);
+  }
+
+  #handleClearHover = (event: Event): void => {
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest(tagName) !== this) {
+      return;
+    }
+    const clear = target.closest<HTMLButtonElement>(clearSelector);
+    if (!clear) return;
+    if (event.type === "pointerover" || event.type === "focusin") {
+      this.#setClearHovered(
+        !clear.disabled && !this.disabled && !this.readOnly,
+      );
+      return;
+    }
+    const related =
+      event instanceof MouseEvent || event instanceof FocusEvent
+        ? event.relatedTarget
+        : null;
+    if (related instanceof Node && clear.contains(related)) return;
+    this.#setClearHovered(false);
   };
 
   #handleBeforeSwap = (): void => {

@@ -42,4 +42,13 @@ export interface BreadcrumbsPageProps extends HTMLAttributes<"span"> {
   name?: string;
 }
 
+export interface BreadcrumbsTextProps extends HTMLAttributes<"span"> {
+  /**
+   * Explicit Schema.org `name` for microdata mode. When set, emits a
+   * `<meta itemprop="name">` sibling instead of putting `itemprop="name"` on
+   * the text element.
+   */
+  name?: string;
+}
+
 export type BreadcrumbsSeparatorProps = HTMLAttributes<"li">;

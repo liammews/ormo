@@ -31,6 +31,7 @@ export type { OrmoValueChangeDetail, OrmoValueChangeEvent } from "./events";
 export { Button, setButtonState } from "./components/button/index";
 export type {
   ButtonAsButtonProps,
+  ButtonAsLinkProps,
   ButtonAsNonNativeProps,
   ButtonProps,
   ButtonType,

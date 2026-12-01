@@ -1,9 +1,14 @@
 ---
 import type { DrawerContentProps } from "./types";
 type Props = DrawerContentProps;
-const { finalFocus, ...attributes }: Props = Astro.props;
+const { finalFocus, initialFocus, ...attributes }: Props = Astro.props;
 ---
 
-<div {...attributes} data-final-focus={finalFocus} data-ormo-drawer-content>
+<div
+  {...attributes}
+  data-initial-focus={initialFocus}
+  data-final-focus={finalFocus}
+  data-ormo-drawer-content
+>
   <slot />
 </div>

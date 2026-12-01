@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, expectTypeOf, it } from "vitest";
 import Button from "../../src/components/button/Button.astro";
 import type {
   ButtonAsButtonProps,
+  ButtonAsLinkProps,
   ButtonAsNonNativeProps,
 } from "../../src/components/button/types";
 
@@ -21,7 +22,7 @@ describe("Button markup", () => {
       props,
       slots: { default: "Action" },
     });
-    const tag = html.match(/<(?:button|div|span)\b[^>]*>/)?.[0];
+    const tag = html.match(/<(?:a|button|div|span)\b[^>]*>/)?.[0];
     expect(tag).toBeDefined();
     return tag!;
   }
@@ -124,6 +125,44 @@ describe("Button markup", () => {
     expect(tag).toContain('tabindex="0"');
     expect(tag).toContain('data-ormo-button-tabindex="-1"');
   });
+
+  it("renders a native anchor when href or as='a' is provided", async () => {
+    const tag = await renderTag({ href: "/docs" });
+
+    expect(tag.startsWith("<a ")).toBe(true);
+    expect(tag).toContain('href="/docs"');
+    expect(tag).toContain("data-ormo-button");
+    expect(tag).toContain("data-ormo-button-link");
+    expect(tag).not.toContain('role="button"');
+    expect(tag).not.toContain("aria-disabled");
+  });
+
+  it("omits href and marks disabled links with role='link' and aria-disabled", async () => {
+    const disabledTag = await renderTag({
+      as: "a",
+      href: "/docs",
+      disabled: true,
+    });
+
+    expect(disabledTag.startsWith("<a ")).toBe(true);
+    expect(disabledTag).not.toMatch(/\shref=/);
+    expect(disabledTag).toContain('data-ormo-button-href="/docs"');
+    expect(disabledTag).toContain('role="link"');
+    expect(disabledTag).toContain('aria-disabled="true"');
+    expect(disabledTag).toContain("data-disabled");
+    expect(disabledTag).not.toContain("tabindex=");
+
+    const focusableTag = await renderTag({
+      href: "/docs",
+      disabled: true,
+      focusableWhenDisabled: true,
+    });
+
+    expect(focusableTag).not.toMatch(/\shref=/);
+    expect(focusableTag).toContain('role="link"');
+    expect(focusableTag).toContain('aria-disabled="true"');
+    expect(focusableTag).toContain('tabindex="0"');
+  });
 });
 
 describe("Button public types", () => {
@@ -135,5 +174,6 @@ describe("Button public types", () => {
       "button" | "submit" | "reset" | undefined
     >();
     expectTypeOf<ButtonAsNonNativeProps["type"]>().toEqualTypeOf<undefined>();
+    expectTypeOf<ButtonAsLinkProps["href"]>().toEqualTypeOf<string>();
   });
 });

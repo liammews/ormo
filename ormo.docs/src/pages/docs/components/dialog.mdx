@@ -160,6 +160,17 @@ Renders `<ormo-dialog>`, groups the dialog parts, and coordinates modal state, f
   caption="Dialog Root properties"
   rows={[
     {
+      name: "open",
+      type: "boolean",
+      description: "Controls whether the dialog is open.",
+    },
+    {
+      name: "defaultOpen",
+      type: "boolean",
+      defaultValue: "false",
+      description: "Sets the initial uncontrolled open state.",
+    },
+    {
       name: "disablePointerDismissal",
       type: "boolean",
       defaultValue: "false",
@@ -226,7 +237,7 @@ Renders `<button>` and opens the corresponding dialog.
   ]}
 />
 
-The trigger renders `aria-haspopup="dialog"`. After runtime initialisation, `aria-controls` references `Dialog.Content`.
+The trigger renders `aria-haspopup="dialog"`. After runtime initialisation, `aria-controls` references `Dialog.Content`. To wire a custom button or `Button` as a trigger without nesting buttons, spread `dialogTriggerAttrs(target?)` exported from `@ormo/primitives/dialog`.
 
 ### Content
 
@@ -434,8 +445,8 @@ Preventing a `Dialog.Close` click’s default behaviour keeps the dialog open. P
     {
       name: "open",
       type: "boolean",
-      description: "Reads whether the content element is currently open.",
-      details: [{ label: "Access", value: "Read only" }],
+      description:
+        "Gets or sets whether the content element is open. `ormo:dialog-open-change` also includes the triggering element in `event.detail.trigger` when opened from a trigger.",
     },
     {
       name: "finalFocus",

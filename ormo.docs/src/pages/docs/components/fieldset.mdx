@@ -234,13 +234,18 @@ Fieldset does not define a custom element or browser controller. `Fieldset.Root`
 
 <CodeBlock
   lang="js"
-  code={`const fieldset = document.querySelector("fieldset");
+  code={`import { validateFieldset } from "@ormo/primitives/fieldset";
+
+const fieldset = document.querySelector("fieldset");
 
 fieldset.disabled = false;
-console.log(fieldset.form);
-console.log(Array.from(fieldset.elements));
-console.log(fieldset.name);`}
+const valid = await validateFieldset(fieldset);
+console.log(fieldset.form, valid);`}
 />
+
+### validateFieldset
+
+Import `validateFieldset(fieldset)` from `@ormo/primitives/fieldset` (or `@ormo/primitives/field`) to validate every descendant `Field.Root` inside a `<fieldset>` and resolve to `true` only when all fields pass. It ships no mandatory runtime on the fieldset itself.
 
 ## Accessibility
 

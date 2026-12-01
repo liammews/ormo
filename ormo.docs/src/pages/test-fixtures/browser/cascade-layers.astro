@@ -1,7 +1,9 @@
 ---
 import * as Autocomplete from "@ormo/primitives/autocomplete";
 import * as Combobox from "@ormo/primitives/combobox";
+import * as Drawer from "@ormo/primitives/drawer";
 import * as DropdownMenu from "@ormo/primitives/dropdown-menu";
+import * as MultiSelect from "@ormo/primitives/multi-select";
 import * as Popover from "@ormo/primitives/popover";
 import * as PreviewCard from "@ormo/primitives/preview-card";
 import * as Select from "@ormo/primitives/select";
@@ -59,6 +61,38 @@ import * as Tooltip from "@ormo/primitives/tooltip";
             <Select.Item value="gb">United Kingdom</Select.Item>
           </Select.Content>
         </Select.Root>
+      </section>
+
+      <section data-cascade-demo="multi-select">
+        <label for="cascade-multi-select-control">Topics</label>
+        <MultiSelect.Root
+          id="cascade-multi-select"
+          name="topics"
+          defaultValue={["design"]}
+        >
+          <MultiSelect.Trigger>
+            <MultiSelect.Value placeholder="Choose topics" />
+          </MultiSelect.Trigger>
+          <MultiSelect.Content class="layered-surface" sideOffset={10}>
+            <MultiSelect.Item value="design">Design</MultiSelect.Item>
+            <MultiSelect.Item value="engineering">Engineering</MultiSelect.Item>
+          </MultiSelect.Content>
+        </MultiSelect.Root>
+      </section>
+
+      <section data-cascade-demo="drawer">
+        <Drawer.Root side="right">
+          <Drawer.Trigger>Open drawer</Drawer.Trigger>
+          <Drawer.Portal>
+            <Drawer.Positioner>
+              <Drawer.Backdrop />
+              <Drawer.Content class="layered-surface">
+                <Drawer.Title>Drawer</Drawer.Title>
+                <Drawer.Close>Close</Drawer.Close>
+              </Drawer.Content>
+            </Drawer.Positioner>
+          </Drawer.Portal>
+        </Drawer.Root>
       </section>
 
       <section data-cascade-demo="dropdown-menu">

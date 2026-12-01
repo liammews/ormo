@@ -218,6 +218,17 @@ describe("Dropdown Menu", () => {
     expect(submenu.open).toBe(true);
   });
 
+  it("exposes data-starting-style and data-ending-style transition hooks", () => {
+    const root = setup();
+    const content = root.querySelector<HTMLElement>(
+      "[data-ormo-dropdown-menu-content]",
+    )!;
+    root.show();
+    expect(content.hasAttribute("data-starting-style")).toBe(true);
+    root.hide();
+    expect(content.hasAttribute("data-ending-style")).toBe(true);
+  });
+
   it("uses ArrowLeft to open an RTL submenu", () => {
     const root = setupAdvanced();
     root.dir = "rtl";

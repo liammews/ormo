@@ -13,4 +13,6 @@ export { default as Sub } from "./Sub.astro";
 export { default as SubContent } from "./SubContent.astro";
 export { default as SubTrigger } from "./SubTrigger.astro";
 export { default as Trigger } from "./Trigger.astro";
+export { dropdownMenuTriggerAttrs } from "./helpers";
+export type { DropdownMenuTriggerAttrs } from "./helpers";
 export type * from "./types";

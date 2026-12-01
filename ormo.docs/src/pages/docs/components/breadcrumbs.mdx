@@ -183,7 +183,7 @@ All parts forward the relevant native HTML attributes unless noted otherwise.
 
 ### Item
 
-`Breadcrumbs.Item` renders `<li>` and contains one `Breadcrumbs.Link` or `Breadcrumbs.Page`.
+`Breadcrumbs.Item` renders `<li>` and contains one `Breadcrumbs.Link`, `Breadcrumbs.Page`, or `Breadcrumbs.Text`.
 
 <PropsTable
   id="breadcrumbs-item-props"
@@ -265,6 +265,33 @@ All parts forward the relevant native HTML attributes unless noted otherwise.
       name: "style",
       type: "string | CSSProperties",
       description: "Adds inline styles to the rendered current-page element.",
+    },
+  ]}
+/>
+
+### Text
+
+`Breadcrumbs.Text` renders `<span>` for a non-link, non-current breadcrumb item without `aria-current="page"`.
+
+<PropsTable
+  id="breadcrumbs-text-props"
+  caption="Breadcrumbs Text properties"
+  rows={[
+    {
+      name: "name",
+      type: "string",
+      description:
+        "Provides an explicit Schema.org item name when microdata is enabled. When omitted, the rendered text content supplies the name.",
+    },
+    {
+      name: "class",
+      type: "string",
+      description: "Adds class names to the rendered text element.",
+    },
+    {
+      name: "style",
+      type: "string | CSSProperties",
+      description: "Adds inline styles to the rendered text element.",
     },
   ]}
 />

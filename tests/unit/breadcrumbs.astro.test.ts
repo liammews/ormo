@@ -5,6 +5,7 @@ import CurrentLinkTrail from "../fixtures/breadcrumbs/CurrentLinkTrail.astro";
 import DefaultTrail from "../fixtures/breadcrumbs/DefaultTrail.astro";
 import LabelledByTrail from "../fixtures/breadcrumbs/LabelledByTrail.astro";
 import MicrodataTrail from "../fixtures/breadcrumbs/MicrodataTrail.astro";
+import TextCrumbTrail from "../fixtures/breadcrumbs/TextCrumbTrail.astro";
 import TwoLists from "../fixtures/breadcrumbs/TwoLists.astro";
 
 describe("Breadcrumbs markup", () => {
@@ -89,5 +90,22 @@ describe("Breadcrumbs markup", () => {
       '<meta itemprop="position" content="1">',
       '<meta itemprop="position" content="2">',
     ]);
+  });
+
+  it("renders a non-link, non-current text crumb with optional microdata", async () => {
+    const plainHtml = await container.renderToString(TextCrumbTrail);
+    const textMatch = plainHtml.match(
+      /<span[^>]*data-ormo-breadcrumbs-text[^>]*>Archive<\/span>/,
+    );
+    expect(textMatch).not.toBeNull();
+    expect(textMatch![0]).not.toContain("aria-current");
+    expect(textMatch![0]).not.toContain("itemprop");
+
+    const microdataHtml = await container.renderToString(TextCrumbTrail, {
+      props: { microdata: true },
+    });
+    expect(microdataHtml).toMatch(
+      /<span[^>]*data-ormo-breadcrumbs-text[^>]*itemprop="name"[^>]*>Archive<\/span>/,
+    );
   });
 });

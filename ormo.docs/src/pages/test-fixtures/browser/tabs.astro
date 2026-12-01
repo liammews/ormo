@@ -1,4 +1,5 @@
 ---
+import * as Tabs from "@ormo/primitives/tabs";
 import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
 import TabsActivateOnFocusDemo from "../../../components/demos/Tabs/TabsActivateOnFocusDemo.astro";
 import TabsControlledDemo from "../../../components/demos/Tabs/TabsControlledDemo.astro";
@@ -13,4 +14,43 @@ import TabsVerticalDemo from "../../../components/demos/Tabs/TabsVerticalDemo.as
   <div data-tabs-demo="activate-on-focus"><TabsActivateOnFocusDemo /></div>
   <div data-tabs-demo="disabled"><TabsDisabledDemo /></div>
   <div data-tabs-demo="controlled"><TabsControlledDemo /></div>
+  <div data-tabs-demo="enhanced">
+    <form data-tabs-invalid-form>
+      <Tabs.Root defaultValue="first" hiddenUntilFound>
+        <Tabs.List aria-label="Enhanced sections" class="tabs-overflow-list">
+          <Tabs.Tab value="first">First section</Tabs.Tab>
+          <Tabs.Tab value="second">Second section</Tabs.Tab>
+          <Tabs.Tab value="third">Third section</Tabs.Tab>
+          <Tabs.Indicator data-test-indicator />
+        </Tabs.List>
+        <Tabs.Panel value="first">
+          <p>First panel copy</p>
+        </Tabs.Panel>
+        <Tabs.Panel value="second">
+          <label for="hidden-tab-email">Hidden panel email</label>
+          <input id="hidden-tab-email" name="email" type="email" required />
+        </Tabs.Panel>
+        <Tabs.Panel value="third">
+          <p>Searchable hidden phrase</p>
+        </Tabs.Panel>
+      </Tabs.Root>
+      <button type="submit">Validate tabs form</button>
+    </form>
+  </div>
 </BrowserFixtureLayout>
+
+<style>
+  .tabs-overflow-list {
+    position: relative;
+    display: flex;
+    gap: 0.5rem;
+    max-width: 14rem;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .tabs-overflow-list > [data-ormo-tabs-tab] {
+    flex: 0 0 auto;
+    padding: 0.25rem 0.75rem;
+  }
+</style>

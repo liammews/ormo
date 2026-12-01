@@ -148,6 +148,13 @@ Custom mode renders `<ormo-select>` and an underlying `<select>`. Native mode re
       description: "Disables the control and every interaction.",
     },
     {
+      name: "readOnly",
+      type: "boolean",
+      defaultValue: "false",
+      description:
+        "Blocks user selection and clearing in custom mode while keeping the trigger focusable and the value submittable.",
+    },
+    {
       name: "autocomplete",
       type: "string",
       description: "Supplies the native autofill hint.",
@@ -250,7 +257,7 @@ Renders a non-selectable horizontal separator in custom mode and `<hr>` in nativ
 
 ## Browser API and events
 
-Custom `Select.Root` exposes `value`, `disabled`, and read-only `open` properties plus `show()`, `hide()`, and `toggle(force?)`. Direct `value` assignment updates immediately and dispatches `ormo:select-value-change` with a `"programmatic"` reason, but does not synthesize native `input` or `change` events.
+Custom `Select.Root` exposes `value`, `disabled`, `readOnly`, and read-only `open` properties plus `show()`, `hide()`, and `toggle(force?)`. Content also exposes `data-starting-style` and `data-ending-style` during enter and exit transitions. Direct `value` assignment updates immediately and dispatches `ormo:select-value-change` with a `"programmatic"` reason, but does not synthesize native `input` or `change` events.
 
 User changes first dispatch cancellable `ormo:select-before-value-change`, with `value`, `previousValue`, and `reason`. When allowed, Ormo updates the native control, dispatches native `input` and `change`, then dispatches `ormo:select-value-change`. `ormo:select-open-change` reports popup changes and their reason.
 

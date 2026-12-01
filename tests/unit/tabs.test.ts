@@ -385,4 +385,65 @@ describe("tabs", () => {
     expect(tabs[1]?.disabled).toBe(false);
     expect(root.value).toBe("second");
   });
+
+  it("reveals inactive panels on invalid and beforematch events and supports hiddenUntilFound", () => {
+    const root = createTabs(["first", "second"], { defaultValue: "first" });
+    root.hiddenUntilFound = true;
+    const tabs = getTabs(root);
+    const panels = getPanels(root);
+
+    expect(tabs[0]?.hasAttribute("data-active")).toBe(true);
+    expect(tabs[1]?.hasAttribute("data-active")).toBe(false);
+    expect(panels[1]?.getAttribute("hidden")).toBe("until-found");
+
+    const input = document.createElement("input");
+    input.required = true;
+    panels[1]?.append(input);
+    input.dispatchEvent(new Event("invalid", { cancelable: true }));
+
+    expect(root.value).toBe("second");
+    expect(panels[1]?.hasAttribute("hidden")).toBe(false);
+    expect(tabs[1]?.hasAttribute("data-active")).toBe(true);
+
+    panels[0]?.dispatchEvent(new Event("beforematch", { bubbles: true }));
+    expect(root.value).toBe("first");
+    expect(panels[0]?.hasAttribute("hidden")).toBe(false);
+  });
+
+  it("updates Tabs.Indicator CSS variables and Tabs.List overflow attributes", () => {
+    const root = createTabs(["first", "second"], { defaultValue: "first" });
+    const list = root.querySelector<HTMLElement>("[data-ormo-tabs-list]")!;
+    const indicator = document.createElement("span");
+    indicator.setAttribute("data-ormo-tabs-indicator", "");
+    list.append(indicator);
+
+    const tabs = getTabs(root);
+    Object.defineProperties(tabs[1]!, {
+      offsetLeft: { configurable: true, value: 96 },
+      offsetTop: { configurable: true, value: 0 },
+      offsetWidth: { configurable: true, value: 72 },
+      offsetHeight: { configurable: true, value: 36 },
+    });
+    Object.defineProperties(list, {
+      scrollWidth: { configurable: true, value: 400 },
+      clientWidth: { configurable: true, value: 200 },
+      scrollLeft: { configurable: true, writable: true, value: 40 },
+    });
+
+    root.value = "second";
+    expect(indicator.hasAttribute("data-ready")).toBe(true);
+    expect(
+      indicator.style.getPropertyValue("--ormo-tabs-indicator-offset"),
+    ).toBe("96px");
+    expect(indicator.style.getPropertyValue("--ormo-tabs-indicator-size")).toBe(
+      "72px",
+    );
+    expect(list.hasAttribute("data-overflow-start")).toBe(true);
+    expect(list.hasAttribute("data-overflow-end")).toBe(true);
+
+    list.scrollLeft = 0;
+    list.dispatchEvent(new Event("scroll"));
+    expect(list.hasAttribute("data-overflow-start")).toBe(false);
+    expect(list.hasAttribute("data-overflow-end")).toBe(true);
+  });
 });

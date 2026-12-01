@@ -2,9 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type {
   FieldControlElement,
+  FieldValidationTrigger,
   FieldValidatorContext,
   OrmoFieldElement,
 } from "../../src/components/field/types";
+import {
+  setFormErrors,
+  validateFieldset,
+} from "../../src/components/field/helpers";
 import { validateField } from "../../src/runtime/field";
 import "../../src/runtime/field";
 
@@ -845,6 +850,363 @@ describe("field", () => {
     expect(control.disabled).toBe(false);
     expect(control.hasAttribute("aria-invalid")).toBe(false);
   });
+
+  it("skips constraint validation and custom validators for controls barred from validation", async () => {
+    const disabledField = createField({
+      disabled: true,
+      controlAttributes: "required",
+    });
+    const disabledValidator = vi.fn(() => "Should not run");
+    disabledField.validator = disabledValidator;
+
+    await expect(disabledField.validate()).resolves.toBe(true);
+    expect(disabledValidator).not.toHaveBeenCalled();
+    expect(disabledField.state.invalid).toBe(false);
+    expect(disabledField.state.valid).toBe(false);
+
+    // Re-enabling must not immediately mark the control invalid because
+    // validate() did not mark a barred control as validated.
+    disabledField.disabled = false;
+    expect(disabledField.state.invalid).toBe(false);
+
+    const readonlyField = createField({
+      controlAttributes: "required readonly",
+    });
+    const readonlyValidator = vi.fn(() => "Should not run");
+    readonlyField.validator = readonlyValidator;
+
+    await expect(readonlyField.validate()).resolves.toBe(true);
+    expect(readonlyValidator).not.toHaveBeenCalled();
+    expect(readonlyField.state.invalid).toBe(false);
+    expect(readonlyField.state.valid).toBe(false);
+
+    const form = document.createElement("form");
+    const fieldset = document.createElement("fieldset");
+    fieldset.disabled = true;
+    const legend = document.createElement("legend");
+    const legendField = createField({ controlAttributes: "required" });
+    const bodyField = createField({ controlAttributes: "required" });
+    legendField.remove();
+    bodyField.remove();
+    legend.append(legendField);
+    fieldset.append(legend, bodyField);
+    form.append(fieldset);
+    document.body.append(form);
+
+    const bodyValidator = vi.fn(() => "Should not run");
+    bodyField.validator = bodyValidator;
+
+    expect(bodyField.state.disabled).toBe(true);
+    expect(legendField.state.disabled).toBe(false);
+
+    await expect(bodyField.validate()).resolves.toBe(true);
+    expect(bodyValidator).not.toHaveBeenCalled();
+    expect(bodyField.state.invalid).toBe(false);
+    expect(bodyField.state.valid).toBe(false);
+
+    // Controls in the first legend of a disabled fieldset remain validatable.
+    await expect(legendField.validate()).resolves.toBe(false);
+    expect(legendField.state.invalid).toBe(true);
+  });
+
+  it("clears stale errors and skips barred fields on form submit", async () => {
+    const form = document.createElement("form");
+    const fieldset = document.createElement("fieldset");
+    const barredField = createField({ controlAttributes: "required" });
+    const activeField = createField({ controlAttributes: "required" });
+    barredField.remove();
+    activeField.remove();
+    fieldset.append(barredField);
+    form.append(fieldset, activeField);
+    document.body.append(form);
+
+    const barredValidator = vi.fn(() => "Blocked by custom rule");
+    barredField.validator = barredValidator;
+
+    // Validate while enabled so a custom error and invalid state are present.
+    await expect(barredField.validate()).resolves.toBe(false);
+    expect(barredField.state.invalid).toBe(true);
+    expect(barredValidator).toHaveBeenCalledOnce();
+
+    // Disabling the ancestor fieldset clears the invalid state and skips it.
+    fieldset.disabled = true;
+    await Promise.resolve();
+    expect(barredField.state.disabled).toBe(true);
+    expect(barredField.state.invalid).toBe(false);
+
+    const barredControl = getControl(barredField);
+    const activeControl = getControl(activeField);
+    const focusBarred = vi
+      .spyOn(barredControl, "focus")
+      .mockImplementation(() => undefined);
+    const focusActive = vi
+      .spyOn(activeControl, "focus")
+      .mockImplementation(() => undefined);
+    vi.spyOn(activeControl, "reportValidity").mockReturnValue(false);
+
+    form.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+
+    await vi.waitFor(() => {
+      expect(activeField.state.invalid).toBe(true);
+      expect(focusActive).toHaveBeenCalledOnce();
+    });
+
+    expect(focusBarred).not.toHaveBeenCalled();
+    expect(barredValidator).toHaveBeenCalledOnce();
+    expect(barredField.state.invalid).toBe(false);
+  });
+
+  it("relinks a server-generated label for attribute to a native control with its own id", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const root = document.createElement("ormo-field") as OrmoFieldElement;
+    root.id = "notes-field";
+    root.innerHTML = `
+      <label
+        id="notes-field-label-1"
+        for="notes-field-control"
+        data-ormo-field-label
+        data-ormo-field-generated-for
+      >
+        Notes
+      </label>
+      <textarea id="custom-notes" name="notes"></textarea>
+    `;
+    document.body.append(root);
+
+    const label = root.querySelector<HTMLLabelElement>("label")!;
+    const textarea = root.querySelector<HTMLTextAreaElement>("textarea")!;
+
+    expect(label.htmlFor).toBe("custom-notes");
+    expect(label.hasAttribute("data-ormo-field-generated-for")).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+
+    const replacement = document.createElement("textarea");
+    replacement.id = "replacement-notes";
+    textarea.replaceWith(replacement);
+    await Promise.resolve();
+    expect(label.htmlFor).toBe("replacement-notes");
+
+    // Fallback: a dangling "${root.id}-control" target also relinks without the marker.
+    const fallbackRoot = document.createElement(
+      "ormo-field",
+    ) as OrmoFieldElement;
+    fallbackRoot.id = "summary-field";
+    fallbackRoot.innerHTML = `
+      <label for="summary-field-control" data-ormo-field-label>Summary</label>
+      <textarea id="custom-summary"></textarea>
+    `;
+    document.body.append(fallbackRoot);
+    expect(fallbackRoot.querySelector<HTMLLabelElement>("label")?.htmlFor).toBe(
+      "custom-summary",
+    );
+  });
+
+  it("suppresses the native validation bubble and focuses the first invalid control when validationBubble is none", async () => {
+    const form = document.createElement("form");
+    const first = createField({ controlAttributes: "required" });
+    const second = createField({ controlAttributes: "required" });
+    first.remove();
+    second.remove();
+    first.validationBubble = "none";
+    second.validationBubble = "none";
+    form.append(first, second);
+    document.body.append(form);
+
+    expect(first.validationBubble).toBe("none");
+    expect(first.getAttribute("data-validation-bubble")).toBe("none");
+
+    const firstControl = getControl(first);
+    const secondControl = getControl(second);
+    const focusFirst = vi
+      .spyOn(firstControl, "focus")
+      .mockImplementation(() => undefined);
+    const focusSecond = vi
+      .spyOn(secondControl, "focus")
+      .mockImplementation(() => undefined);
+    const reportFirst = vi
+      .spyOn(firstControl, "reportValidity")
+      .mockReturnValue(false);
+
+    // Path 1: native invalid events before submit.
+    const invalidFirst = new Event("invalid", { cancelable: true });
+    const invalidSecond = new Event("invalid", { cancelable: true });
+    firstControl.dispatchEvent(invalidFirst);
+    secondControl.dispatchEvent(invalidSecond);
+
+    expect(invalidFirst.defaultPrevented).toBe(true);
+    expect(invalidSecond.defaultPrevented).toBe(true);
+
+    await Promise.resolve();
+    expect(focusFirst).toHaveBeenCalledOnce();
+    expect(focusSecond).not.toHaveBeenCalled();
+    expect(reportFirst).not.toHaveBeenCalled();
+
+    // Path 2: submit handler after custom validator failure.
+    focusFirst.mockClear();
+    firstControl.value = "a@example.com";
+    first.validator = () => "Custom error";
+
+    form.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+
+    await vi.waitFor(() => {
+      expect(first.state.invalid).toBe(true);
+      expect(focusFirst).toHaveBeenCalledOnce();
+    });
+    expect(reportFirst).not.toHaveBeenCalled();
+
+    first.validationBubble = "native";
+    expect(first.hasAttribute("data-validation-bubble")).toBe(false);
+  });
+
+  it("exposes validation trigger in validator context and state-change events", async () => {
+    const form = document.createElement("form");
+    const blurField = createField({
+      validationMode: "onBlur",
+      controlAttributes: "required",
+    });
+    const changeField = createField({
+      validationMode: "onChange",
+    });
+    blurField.remove();
+    changeField.remove();
+    form.append(blurField, changeField);
+    document.body.append(form);
+
+    const blurValidatorTriggers: FieldValidationTrigger[] = [];
+    const blurStateTriggers: Array<FieldValidationTrigger | undefined> = [];
+    blurField.validator = (_value, _control, context) => {
+      blurValidatorTriggers.push(context.trigger);
+      return "Needs attention";
+    };
+    blurField.addEventListener("ormo:field-state-change", (event) => {
+      blurStateTriggers.push(event.detail.trigger);
+    });
+
+    const changeValidatorTriggers: FieldValidationTrigger[] = [];
+    const changeStateTriggers: Array<FieldValidationTrigger | undefined> = [];
+    changeField.validator = (_value, _control, context) => {
+      changeValidatorTriggers.push(context.trigger);
+      return null;
+    };
+    changeField.addEventListener("ormo:field-state-change", (event) => {
+      changeStateTriggers.push(event.detail.trigger);
+    });
+
+    const blurControl = getControl(blurField);
+    blurControl.focus();
+    blurControl.blur();
+    await Promise.resolve();
+    expect(blurValidatorTriggers).toEqual(["blur"]);
+    expect(blurStateTriggers).toContain("blur");
+
+    const changeControl = getControl(changeField);
+    changeControl.value = "hello";
+    changeControl.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    await Promise.resolve();
+    expect(changeValidatorTriggers).toEqual(["change"]);
+    expect(changeStateTriggers).toContain("change");
+
+    await blurField.validate();
+    expect(blurValidatorTriggers.at(-1)).toBe("programmatic");
+
+    vi.spyOn(blurControl, "reportValidity").mockReturnValue(false);
+    form.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+    await vi.waitFor(() => {
+      expect(blurValidatorTriggers.at(-1)).toBe("submit");
+      expect(changeValidatorTriggers.at(-1)).toBe("submit");
+    });
+  });
+
+  it("auto-populates empty Field.Error from validationMessage and supports setError", async () => {
+    const root = document.createElement("ormo-field") as OrmoFieldElement;
+    root.innerHTML = `
+      <label data-ormo-field-label>Username</label>
+      <input type="text" name="username" required />
+      <div data-ormo-field-error hidden></div>
+    `;
+    document.body.append(root);
+
+    const control = getControl(root);
+    const error = root.querySelector<HTMLElement>("[data-ormo-field-error]")!;
+
+    await expect(root.validate()).resolves.toBe(false);
+    expect(error.hidden).toBe(false);
+    expect(error.textContent).toBe(control.validationMessage);
+
+    control.value = "ormo";
+    control.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    await Promise.resolve();
+    expect(error.hidden).toBe(true);
+    expect(error.textContent).toBe("");
+
+    root.setError("That username is already taken.");
+    expect(root.state.invalid).toBe(true);
+    expect(error.hidden).toBe(false);
+    expect(error.textContent).toBe("That username is already taken.");
+
+    // Typing clears a manual setError when no custom validator is attached.
+    control.value = "ormo-2";
+    control.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    await Promise.resolve();
+    expect(root.state.invalid).toBe(false);
+    expect(error.hidden).toBe(true);
+
+    root.setError("Server error");
+    expect(root.state.invalid).toBe(true);
+    root.setError(null);
+    expect(root.state.invalid).toBe(false);
+  });
+
+  it("validates a fieldset and maps form errors via helpers", async () => {
+    const form = document.createElement("form");
+    const fieldset = document.createElement("fieldset");
+    const emailField = createField({
+      controlAttributes: 'name="email" required',
+    });
+    const nameField = createField({
+      controlAttributes: 'name="fullName" required',
+    });
+    emailField.remove();
+    nameField.remove();
+    fieldset.append(emailField);
+    form.append(fieldset, nameField);
+    document.body.append(form);
+
+    const emailControl = getControl(emailField);
+    const nameControl = getControl(nameField);
+    const focusEmail = vi
+      .spyOn(emailControl, "focus")
+      .mockImplementation(() => undefined);
+    const focusName = vi
+      .spyOn(nameControl, "focus")
+      .mockImplementation(() => undefined);
+
+    await expect(validateFieldset(fieldset)).resolves.toBe(false);
+    expect(emailField.state.invalid).toBe(true);
+    expect(nameField.state.invalid).toBe(false);
+    expect(focusEmail).toHaveBeenCalledOnce();
+    expect(focusName).not.toHaveBeenCalled();
+
+    emailControl.value = "person@example.com";
+    await expect(validateFieldset(fieldset)).resolves.toBe(true);
+
+    focusEmail.mockClear();
+    nameControl.value = "Ada";
+    setFormErrors(form, {
+      email: "Email is already registered.",
+      fullName: null,
+    });
+    expect(emailField.state.invalid).toBe(true);
+    expect(emailControl.validationMessage).toBe("Email is already registered.");
+    expect(nameField.state.invalid).toBe(false);
+    expect(focusEmail).toHaveBeenCalledOnce();
+  });
 });
 
 describe("development diagnostics", () => {
@@ -892,6 +1254,35 @@ describe("development diagnostics", () => {
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('for="other-control"'),
       mismatched.querySelector("label"),
+    );
+  });
+
+  it("regenerates colliding IDs and relinks labels when a field is cloned", () => {
+    const first = createField();
+    const clone = first.cloneNode(true) as OrmoFieldElement;
+    document.body.append(clone);
+
+    const firstControl = getControl(first);
+    const cloneControl = getControl(clone);
+    const cloneLabel = clone.querySelector<HTMLLabelElement>("label")!;
+    const cloneDesc = clone.querySelector<HTMLElement>(
+      "[data-ormo-field-description]",
+    )!;
+    const cloneError = clone.querySelector<HTMLElement>(
+      "[data-ormo-field-error]",
+    )!;
+
+    expect(clone.id).not.toBe(first.id);
+    expect(cloneControl.id).not.toBe(firstControl.id);
+    expect(cloneLabel.htmlFor).toBe(cloneControl.id);
+    expect(cloneDesc.id).not.toBe(
+      first.querySelector("[data-ormo-field-description]")?.id,
+    );
+    expect(cloneError.id).not.toBe(
+      first.querySelector("[data-ormo-field-error]")?.id,
+    );
+    expect(cloneControl.getAttribute("aria-describedby")).toContain(
+      cloneDesc.id,
     );
   });
 });

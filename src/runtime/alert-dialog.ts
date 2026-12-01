@@ -6,6 +6,7 @@ import {
   getTabbableElements,
   isProgrammaticallyFocusable,
   resolveFinalFocus,
+  restoreFocus,
 } from "./focus";
 import { lockModalScroll, unlockModalScroll } from "./modal-scroll-lock";
 import {
@@ -130,6 +131,7 @@ export class OrmoAlertDialog extends HTMLElement {
   #modalOpen = false;
   #observer: MutationObserver | undefined;
   #pendingReason: AlertDialogCloseReason = "programmatic";
+  #pendingRestoreFocusVisible: boolean | undefined;
   #pendingSubmitAction: HTMLButtonElement | undefined;
   #transition = new PopupTransition();
   #triggerSnapshots = new WeakMap<HTMLElement, TriggerSnapshot>();
@@ -507,10 +509,11 @@ export class OrmoAlertDialog extends HTMLElement {
     unlockModalScroll(this.ownerDocument, this);
 
     if (options.restoreFocus && wasOpen) {
-      this.#resolveFinalFocus(content)?.focus();
+      restoreFocus(this.#resolveFinalFocus(content), { focusVisible: false });
     }
     this.#invoker = undefined;
     this.#pendingReason = "programmatic";
+    this.#pendingRestoreFocusVisible = undefined;
     this.#pendingSubmitAction = undefined;
 
     if (options.announce && wasOpen) {
@@ -581,6 +584,7 @@ export class OrmoAlertDialog extends HTMLElement {
     this.#pendingReason = closeControl.matches(cancelSelector)
       ? "cancel"
       : "action";
+    this.#pendingRestoreFocusVisible = event.detail > 0 ? false : undefined;
     this.#beginEndingStyle(content);
     content.close(closeControl.value);
   };
@@ -684,14 +688,16 @@ export class OrmoAlertDialog extends HTMLElement {
       this.#pendingSubmitAction = undefined;
     }
     const reason = this.#pendingReason;
+    const focusVisible = this.#pendingRestoreFocusVisible;
     this.#pendingReason = "programmatic";
+    this.#pendingRestoreFocusVisible = undefined;
     if (!content.hasAttribute(endingStyleAttribute)) {
       this.#beginEndingStyle(content);
     }
     this.#setOpenState(false);
     unlockModalScroll(this.ownerDocument, this);
 
-    this.#resolveFinalFocus(content)?.focus();
+    restoreFocus(this.#resolveFinalFocus(content), { focusVisible });
     this.#invoker = undefined;
 
     this.#dispatchOpenChange({

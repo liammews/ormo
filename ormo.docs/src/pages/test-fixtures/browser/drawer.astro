@@ -1,6 +1,7 @@
 ---
-import DrawerDemo from "../../../components/demos/Drawer/DrawerDemo.astro";
+import { Button } from "@ormo/primitives/button";
 import * as Drawer from "@ormo/primitives/drawer";
+import DrawerDemo from "../../../components/demos/Drawer/DrawerDemo.astro";
 import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
 ---
 
@@ -25,4 +26,32 @@ import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
       </Drawer.Content>
     </Drawer.Positioner>
   </Drawer.Root>
+  <div data-drawer-enhanced>
+    <Button {...Drawer.drawerTriggerAttrs("focus-drawer")}>
+      Open focus drawer
+    </Button>
+    <Drawer.Root id="focus-drawer">
+      <Drawer.Positioner class="drawer-animated-positioner">
+        <Drawer.Backdrop />
+        <Drawer.Content initialFocus="#drawer-search-input">
+          <Drawer.Title>Search drawer</Drawer.Title>
+          <Drawer.Close>Close search drawer</Drawer.Close>
+          <label for="drawer-search-input">Search query</label>
+          <input id="drawer-search-input" type="text" />
+        </Drawer.Content>
+      </Drawer.Positioner>
+    </Drawer.Root>
+  </div>
 </BrowserFixtureLayout>
+
+<style>
+  .drawer-animated-positioner {
+    opacity: 1;
+    transition: opacity 80ms linear;
+  }
+
+  .drawer-animated-positioner[data-starting-style],
+  .drawer-animated-positioner[data-ending-style] {
+    opacity: 0;
+  }
+</style>

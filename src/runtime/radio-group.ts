@@ -2,6 +2,7 @@ import type {
   OrmoRadioGroupElement,
   RadioGroupValueChangeReason,
 } from "../components/radio/types";
+import { willValidateControl } from "./field-validation";
 import { initializeRadioRuntime, validateRadios } from "./radio";
 
 const tagName = "ormo-radio-group";
@@ -283,7 +284,9 @@ export class OrmoRadioGroup
   }
 
   get valid(): boolean {
-    return this.#members().every((member) => member.validity.valid);
+    return this.#members().every(
+      (member) => !willValidateControl(member) || member.validity.valid,
+    );
   }
 
   checkValidity(): boolean {

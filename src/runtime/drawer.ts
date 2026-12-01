@@ -7,8 +7,10 @@ import {
   getTabbableElements,
   isProgrammaticallyFocusable,
   resolveFinalFocus,
+  restoreFocus,
 } from "./focus";
 import { lockModalScroll, unlockModalScroll } from "./modal-scroll-lock";
+import { endingStyleAttribute, PopupTransition } from "./popup-transition";
 import "./drawer.css";
 
 const rootTag = "ormo-drawer";
@@ -68,8 +70,10 @@ export function validateDrawer(root: HTMLElement): void {
 export class OrmoDrawer extends HTMLElement implements OrmoDrawerElement {
   #controller?: AbortController;
   #observer?: MutationObserver;
+  #pendingRestoreFocusVisible: boolean | undefined;
   #invoker: HTMLElement | undefined;
   #managedPositioner: HTMLDialogElement | undefined;
+  #transition = new PopupTransition();
   #initialised = false;
 
   connectedCallback(): void {
@@ -117,6 +121,7 @@ export class OrmoDrawer extends HTMLElement implements OrmoDrawerElement {
     }
   }
   disconnectedCallback(): void {
+    this.#transition.clear();
     this.#controller?.abort();
     this.#observer?.disconnect();
     if (this.#managedPositioner?.open)
@@ -250,22 +255,48 @@ export class OrmoDrawer extends HTMLElement implements OrmoDrawerElement {
     if (next) {
       const active = this.ownerDocument.activeElement;
       if (active instanceof HTMLElement) this.#invoker ??= active;
+      this.#transition.beginOpening(positioner, () => positioner.open);
       if (this.#modal) positioner.showModal();
       else positioner.show();
       if (this.#modal) lockModalScroll(this.ownerDocument, this);
       this.#syncState(true);
       const content = this.#content ?? positioner;
+      const initialTarget = this.#resolveInitialFocus(content);
       const autofocus = Array.from(
         content.querySelectorAll<HTMLElement>("[autofocus]"),
       ).find(isProgrammaticallyFocusable);
       (
+        initialTarget ??
         autofocus ??
         getTabbableElements(content, (item) => owns(item, this))[0] ??
         positioner
       ).focus();
     } else {
+      this.#transition.beginClosing(positioner, () => positioner.open);
       positioner.close();
     }
+  }
+  #resolveInitialFocus(content: HTMLElement): HTMLElement | undefined {
+    const selector = content.dataset.initialFocus?.trim();
+    if (!selector) return undefined;
+    try {
+      const target = content.querySelector<HTMLElement>(selector);
+      if (target && isProgrammaticallyFocusable(target)) return target;
+      if (import.meta.env.DEV) {
+        console.warn(
+          `[Ormo Drawer] initialFocus selector "${selector}" must match a focusable element inside Drawer.Content.`,
+          this,
+        );
+      }
+    } catch {
+      if (import.meta.env.DEV) {
+        console.warn(
+          `[Ormo Drawer] initialFocus selector "${selector}" is not valid CSS.`,
+          this,
+        );
+      }
+    }
+    return undefined;
   }
   #restoreFocus(): void {
     const content = this.#content;
@@ -279,10 +310,16 @@ export class OrmoDrawer extends HTMLElement implements OrmoDrawerElement {
         : undefined,
       warningPrefix: "[Ormo Drawer]",
     });
-    target?.focus();
+    const focusVisible = this.#pendingRestoreFocusVisible;
+    this.#pendingRestoreFocusVisible = undefined;
+    restoreFocus(target, { focusVisible });
     this.#invoker = undefined;
   }
   #finishClose(): void {
+    const positioner = this.#positioner;
+    if (positioner && !positioner.hasAttribute(endingStyleAttribute)) {
+      this.#transition.beginClosing(positioner, () => positioner.open);
+    }
     unlockModalScroll(this.ownerDocument, this);
     this.#syncState(false);
     this.#restoreFocus();
@@ -297,6 +334,7 @@ export class OrmoDrawer extends HTMLElement implements OrmoDrawerElement {
     }
     const close = event.target.closest<HTMLElement>(closeSelector);
     if (close && owns(close, this)) {
+      this.#pendingRestoreFocusVisible = event.detail > 0 ? false : undefined;
       this.#setOpen(false, "close");
       return;
     }
@@ -305,8 +343,10 @@ export class OrmoDrawer extends HTMLElement implements OrmoDrawerElement {
       backdrop &&
       owns(backdrop, this) &&
       !this.hasAttribute("data-disable-pointer-dismissal")
-    )
+    ) {
+      this.#pendingRestoreFocusVisible = false;
       this.#setOpen(false, "outside");
+    }
   };
   #onDocumentClick = (event: MouseEvent): void => {
     if (event.defaultPrevented || !(event.target instanceof Element)) return;

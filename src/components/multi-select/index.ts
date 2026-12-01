@@ -46,5 +46,6 @@ export type {
   MultiSelectTriggerProps,
   MultiSelectValueChangeDetail,
   MultiSelectValueChangeEvent,
+  MultiSelectValueFormat,
   MultiSelectValueProps,
 } from "./types";

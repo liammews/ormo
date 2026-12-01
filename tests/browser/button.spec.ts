@@ -159,6 +159,48 @@ test("preserves keyboard activation through stopped propagation and honors cance
   ).toBe(0);
 });
 
+test("supports native link mode and accessible disabled links", async ({
+  page,
+}) => {
+  const demo = page.locator('[data-button-demo="link"]');
+  const activeLink = demo.getByRole("link", { name: "Go to target" });
+  const disabledLink = demo.getByRole("link", {
+    name: "Disabled link",
+    exact: true,
+  });
+  const focusableDisabledLink = demo.getByRole("link", {
+    name: "Focusable disabled link",
+    exact: true,
+  });
+
+  await expect(activeLink).toHaveAttribute("href", "#link-target");
+  await expect(disabledLink).not.toHaveAttribute("href", /.+/);
+  await expect(disabledLink).toHaveAttribute("aria-disabled", "true");
+  await expect(focusableDisabledLink).not.toHaveAttribute("href", /.+/);
+  await expect(focusableDisabledLink).toHaveAttribute("aria-disabled", "true");
+  await expect(focusableDisabledLink).toHaveAttribute("tabindex", "0");
+
+  await focusableDisabledLink.focus();
+  await expect(focusableDisabledLink).toBeFocused();
+  const clicks = await focusableDisabledLink.evaluate((el) => {
+    let count = 0;
+    el.addEventListener("click", () => {
+      count += 1;
+    });
+    (el as HTMLAnchorElement).click();
+    return count;
+  });
+  expect(clicks).toBe(0);
+
+  await activeLink.click();
+  await expect(page).toHaveURL(/#link-target$/);
+
+  await expectNoAxeViolations(page, {
+    include: '[data-button-demo="link"]',
+    label: "button link mode",
+  });
+});
+
 test("exposes pending busy state without failing axe", async ({ page }) => {
   const demo = page.locator('[data-button-demo="pending"]');
   const button = demo.getByRole("button", { name: "Saving…" });

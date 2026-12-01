@@ -297,4 +297,48 @@ describe("MultiSelect", () => {
     button.click();
     expect(root.open).toBe(false);
   });
+
+  it("exposes count, has-value, count formatting, clear hover, and readOnly", () => {
+    const root = createMultiSelect();
+    root.value = ["fr", "gb"];
+    const button = trigger(root);
+    const valueEl = root.querySelector<HTMLElement>(
+      "[data-ormo-multi-select-value]",
+    )!;
+    const clear = root.querySelector<HTMLButtonElement>(
+      "[data-ormo-multi-select-clear]",
+    )!;
+
+    expect(root.getAttribute("data-count")).toBe("2");
+    expect(root.hasAttribute("data-has-value")).toBe(true);
+    expect(button.getAttribute("data-count")).toBe("2");
+    expect(button.hasAttribute("data-has-value")).toBe(true);
+    expect(valueEl.getAttribute("data-count")).toBe("2");
+
+    valueEl.dataset.format = "count";
+    valueEl.dataset.countLabel = "{count} countries";
+    root.value = ["fr"];
+    expect(valueEl.textContent).toBe("1 countries");
+    expect(root.getAttribute("data-count")).toBe("1");
+
+    clear.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    expect(root.hasAttribute("data-clear-hovered")).toBe(true);
+    expect(button.hasAttribute("data-clear-hovered")).toBe(true);
+    clear.dispatchEvent(new PointerEvent("pointerout", { bubbles: true }));
+    expect(root.hasAttribute("data-clear-hovered")).toBe(false);
+
+    root.readOnly = true;
+    expect(button.hasAttribute("data-readonly")).toBe(true);
+    expect(content(root).getAttribute("aria-readonly")).toBe("true");
+    expect(button.disabled).toBe(false);
+    expect(control(root).disabled).toBe(false);
+    expect(clear.disabled).toBe(true);
+    button.click();
+    expect(root.open).toBe(false);
+
+    root.readOnly = false;
+    root.value = [];
+    expect(root.getAttribute("data-count")).toBe("0");
+    expect(root.hasAttribute("data-has-value")).toBe(false);
+  });
 });

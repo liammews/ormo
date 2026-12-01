@@ -4,6 +4,8 @@ export { default as Content } from "./Content.astro";
 export { default as Root } from "./Root.astro";
 // @ts-ignore -- Astro source modules are resolved by Astro's compiler.
 export { default as Trigger } from "./Trigger.astro";
+export { tooltipTriggerAttrs } from "./helpers";
+export type { TooltipTriggerAttrs } from "./helpers";
 
 export type {
   OrmoTooltipElement,
@@ -12,6 +14,7 @@ export type {
   TooltipContentProps,
   TooltipOpenChangeDetail,
   TooltipOpenChangeEvent,
+  TooltipOpenOnFocus,
   TooltipPositioning,
   TooltipRootProps,
   TooltipSide,

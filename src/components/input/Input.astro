@@ -19,6 +19,9 @@ const field = getFieldSsrContext();
 const isFieldControl =
   field !== undefined || fieldControlAttribute !== undefined;
 const controlId = id ?? field?.controlId;
+if (field && id) {
+  field.controlId = id;
+}
 const resolvedAriaInvalid =
   ariaInvalid ?? (field?.invalid ? "true" : undefined);
 const resolvedDataInvalid = field

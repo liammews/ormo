@@ -4,6 +4,7 @@ export { setButtonState } from "./state";
 
 export type {
   ButtonAsButtonProps,
+  ButtonAsLinkProps,
   ButtonAsNonNativeProps,
   ButtonProps,
   ButtonType,

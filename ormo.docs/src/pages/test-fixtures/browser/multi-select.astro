@@ -1,4 +1,5 @@
 ---
+import * as MultiSelect from "@ormo/primitives/multi-select";
 import MultiSelectDemo from "../../../components/demos/MultiSelect/MultiSelectDemo.astro";
 import MultiSelectNativeDemo from "../../../components/demos/MultiSelect/MultiSelectNativeDemo.astro";
 import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
@@ -18,6 +19,48 @@ import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
     <MultiSelectDemo id="floating-countries" positioning="floating" />
   </div>
   <div data-multi-select-demo="native"><MultiSelectNativeDemo /></div>
+  <div data-multi-select-demo="count-readonly">
+    <label for="count-countries-control">Count countries</label>
+    <MultiSelect.Root
+      id="count-countries"
+      name="countCountries"
+      defaultValue={["fr", "gb"]}
+    >
+      <MultiSelect.Trigger>
+        <MultiSelect.Value
+          placeholder="None selected"
+          format="count"
+          countLabel="{count} picked"
+        />
+      </MultiSelect.Trigger>
+      <MultiSelect.Clear>Clear count countries</MultiSelect.Clear>
+      <MultiSelect.Content>
+        <MultiSelect.Item value="fr">France</MultiSelect.Item>
+        <MultiSelect.Item value="gb">United Kingdom</MultiSelect.Item>
+      </MultiSelect.Content>
+    </MultiSelect.Root>
+
+    <form data-multi-select-readonly-form>
+      <label for="readonly-countries-control">Locked countries</label>
+      <MultiSelect.Root
+        id="readonly-countries"
+        name="lockedCountries"
+        defaultValue={["fr", "gb"]}
+        readOnly
+      >
+        <MultiSelect.Trigger>
+          <MultiSelect.Value placeholder="None selected" />
+        </MultiSelect.Trigger>
+        <MultiSelect.Clear>Clear locked countries</MultiSelect.Clear>
+        <MultiSelect.Content>
+          <MultiSelect.Item value="fr">France</MultiSelect.Item>
+          <MultiSelect.Item value="gb">United Kingdom</MultiSelect.Item>
+        </MultiSelect.Content>
+      </MultiSelect.Root>
+      <button type="submit">Submit locked countries</button>
+      <output aria-label="Submitted locked countries"></output>
+    </form>
+  </div>
   <button type="button">Outside</button>
 </BrowserFixtureLayout>
 
@@ -29,6 +72,17 @@ import BrowserFixtureLayout from "../../../layouts/BrowserFixtureLayout.astro";
     const output = form.querySelector("output");
     if (output)
       output.textContent = new FormData(form).getAll("countries").join(", ");
+  });
+  const lockedForm = document.querySelector<HTMLFormElement>(
+    "[data-multi-select-readonly-form]",
+  );
+  lockedForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const output = lockedForm.querySelector("output");
+    if (output)
+      output.textContent = new FormData(lockedForm)
+        .getAll("lockedCountries")
+        .join(", ");
   });
 </script>
 
